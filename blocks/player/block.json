@@ -1,0 +1,67 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "brainstorm-cafe/simple-podcast-player",
+	"version": "1.5.2",
+	"title": "Brainstorm Cafe Podcast Player",
+	"category": "embed",
+	"icon": "controls-volumeon",
+	"description": "Display a customizable, searchable podcast episode library from an RSS feed.",
+	"keywords": [ "podcast", "audio", "rss" ],
+	"textdomain": "brainstorm-cafe-podcast-player",
+	"editorScript": "braicapo-block-editor",
+	"editorStyle": "braicapo-block-editor",
+	"style": "braicapo-player",
+	"viewScript": "braicapo-player",
+	"attributes": {
+		"feed": {
+			"type": "string",
+			"default": ""
+		},
+		"theme": {
+			"type": "string",
+			"default": ""
+		},
+		"layout": {
+			"type": "string",
+			"default": ""
+		},
+		"transparent": {
+			"type": "string",
+			"default": ""
+		},
+		"sticky": {
+			"type": "string",
+			"default": ""
+		},
+		"perPage": {
+			"type": "integer",
+			"default": 0
+		},
+		"maxEpisodes": {
+			"type": "integer",
+			"default": 0
+		},
+		"search": {
+			"type": "string",
+			"default": ""
+		},
+		"seasonFilter": {
+			"type": "string",
+			"default": ""
+		},
+		"transcripts": {
+			"type": "string",
+			"default": ""
+		},
+		"chapters": {
+			"type": "string",
+			"default": ""
+		}
+	},
+	"supports": {
+		"align": [ "wide", "full" ],
+		"html": false,
+		"multiple": true
+	}
+}

@@ -1,0 +1,50 @@
+<?php
+/**
+ * Remove plugin data only when the administrator opted into cleanup.
+ *
+ * @package BrainstormCafePodcastPlayer
+ */
+
+if ( ! defined( 'WP_UNINSTALL_PLUGIN' ) ) {
+	exit;
+}
+
+/**
+ * Remove settings and feed caches for the current site when requested.
+ *
+ * @return void
+ */
+function brainstorm_cafe_podcast_player_uninstall_current_site() {
+	$settings = get_option( 'braicapo_settings', array() );
+	if ( ! is_array( $settings ) || empty( $settings['cleanup_on_uninstall'] ) ) {
+		return;
+	}
+
+	$feed_url = isset( $settings['rss_url'] ) ? esc_url_raw( $settings['rss_url'], array( 'http', 'https' ) ) : '';
+	if ( $feed_url ) {
+		$registry_key = 'braicapo_feed_keys_' . md5( $feed_url );
+		$cache_keys   = get_transient( $registry_key );
+		if ( is_array( $cache_keys ) ) {
+			foreach ( $cache_keys as $cache_key ) {
+				delete_transient( $cache_key );
+			}
+		}
+		delete_transient( $registry_key );
+		$wordpress_key = md5( $feed_url );
+		delete_transient( 'feed_' . $wordpress_key );
+		delete_transient( 'feed_mod_' . $wordpress_key );
+	}
+
+	delete_option( 'braicapo_settings' );
+}
+
+if ( is_multisite() ) {
+	$brainstorm_cafe_podcast_player_site_ids = get_sites( array( 'fields' => 'ids' ) );
+	foreach ( $brainstorm_cafe_podcast_player_site_ids as $brainstorm_cafe_podcast_player_site_id ) {
+		switch_to_blog( $brainstorm_cafe_podcast_player_site_id );
+		brainstorm_cafe_podcast_player_uninstall_current_site();
+		restore_current_blog();
+	}
+} else {
+	brainstorm_cafe_podcast_player_uninstall_current_site();
+}

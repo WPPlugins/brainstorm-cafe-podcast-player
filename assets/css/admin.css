@@ -1,0 +1,446 @@
+.braicapo-admin-wrap {
+	max-width: 1440px;
+	margin: 22px 24px 0 4px;
+}
+
+.braicapo-admin-hero {
+	display: flex;
+	justify-content: space-between;
+	gap: 24px;
+	align-items: flex-start;
+	padding: 28px clamp(22px, 4vw, 48px);
+	color: #fff;
+	background:
+		radial-gradient(circle at 92% 8%, rgba(255,255,255,.24), transparent 28%),
+		linear-gradient(135deg, #25114d 0%, #6938ef 56%, #9a4fd7 100%);
+	border-radius: 16px 16px 0 0;
+	box-shadow: 0 12px 30px rgba(44, 25, 88, .16);
+}
+
+.braicapo-admin-hero h1 {
+	margin: 0;
+	color: #fff;
+	font-size: clamp(27px, 4vw, 42px);
+	font-weight: 750;
+	line-height: 1.08;
+	letter-spacing: -.035em;
+}
+
+.braicapo-admin-hero p:not(.braicapo-eyebrow) {
+	max-width: 650px;
+	margin: 9px 0 0;
+	color: rgba(255,255,255,.82);
+	font-size: 15px;
+}
+
+.braicapo-eyebrow {
+	margin: 0 0 5px;
+	color: #dcd0ff;
+	font-size: 11px;
+	font-weight: 800;
+	letter-spacing: .15em;
+	text-transform: uppercase;
+}
+
+.braicapo-version {
+	display: inline-flex;
+	padding: 5px 10px;
+	background: rgba(255,255,255,.14);
+	border: 1px solid rgba(255,255,255,.25);
+	border-radius: 999px;
+	font-size: 12px;
+	font-weight: 700;
+}
+
+.braicapo-admin-wrap .nav-tab-wrapper {
+	padding: 0 18px;
+	background: #fff;
+	border: 0;
+	box-shadow: 0 6px 20px rgba(44, 25, 88, .08);
+}
+
+.braicapo-admin-wrap .nav-tab {
+	margin: 0 8px 0 0;
+	padding: 13px 15px 11px;
+	background: transparent;
+	border: 0;
+	border-bottom: 3px solid transparent;
+	font-weight: 650;
+}
+
+.braicapo-admin-wrap .nav-tab:hover,
+.braicapo-admin-wrap .nav-tab:focus {
+	color: #5428cf;
+	background: #f7f5ff;
+}
+
+.braicapo-admin-wrap .nav-tab-active,
+.braicapo-admin-wrap .nav-tab-active:hover,
+.braicapo-admin-wrap .nav-tab-active:focus {
+	color: #5428cf;
+	background: transparent;
+	border-bottom-color: #6938ef;
+}
+
+.braicapo-credit-note {
+	display: flex;
+	gap: 10px;
+	align-items: center;
+	margin-top: 22px;
+	padding: 12px 16px;
+	background: #fff;
+	border: 1px solid #dcdcde;
+	border-left: 4px solid #6938ef;
+	border-radius: 8px;
+	box-shadow: 0 4px 14px rgba(32, 21, 54, .04);
+}
+
+.braicapo-credit-note .dashicons {
+	color: #6938ef;
+}
+
+.braicapo-credit-note p {
+	margin: 0;
+}
+
+.braicapo-credit-note a {
+	font-weight: 650;
+}
+
+.braicapo-admin-columns {
+	display: grid;
+	grid-template-columns: minmax(0, 1.65fr) minmax(310px, .75fr);
+	gap: 22px;
+	align-items: start;
+	margin-top: 22px;
+}
+
+.braicapo-settings-card,
+.braicapo-sidebar-card {
+	margin-bottom: 18px;
+	padding: clamp(18px, 3vw, 28px);
+	background: #fff;
+	border: 1px solid #dcdcde;
+	border-radius: 12px;
+	box-shadow: 0 5px 18px rgba(32, 21, 54, .04);
+}
+
+.braicapo-settings-card h2,
+.braicapo-sidebar-card h2 {
+	margin: 0;
+	font-size: 18px;
+	line-height: 1.3;
+}
+
+.braicapo-settings-card h3 {
+	margin: 24px 0 10px;
+	font-size: 14px;
+}
+
+.braicapo-section-heading {
+	display: flex;
+	gap: 13px;
+	align-items: flex-start;
+	margin-bottom: 22px;
+}
+
+.braicapo-section-heading > span {
+	display: inline-flex;
+	flex: 0 0 30px;
+	align-items: center;
+	justify-content: center;
+	width: 30px;
+	height: 30px;
+	color: #fff;
+	background: #6938ef;
+	border-radius: 50%;
+	font-size: 13px;
+	font-weight: 800;
+}
+
+.braicapo-section-heading p {
+	margin: 4px 0 0;
+	color: #646970;
+}
+
+.braicapo-field-label,
+.braicapo-option-group legend,
+.braicapo-field-row label > span,
+.braicapo-link-fields label > span,
+.braicapo-custom-link-row label > span {
+	display: block;
+	margin-bottom: 7px;
+	font-weight: 650;
+}
+
+.braicapo-wide-input {
+	width: 100%;
+	max-width: none;
+	min-height: 42px;
+}
+
+.braicapo-option-group {
+	margin: 0 0 22px;
+	padding: 0;
+	border: 0;
+}
+
+.braicapo-radio-cards {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 10px;
+}
+
+.braicapo-radio-cards--two {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.braicapo-radio-card {
+	position: relative;
+	display: block;
+}
+
+.braicapo-radio-card input {
+	position: absolute;
+	opacity: 0;
+}
+
+.braicapo-radio-card > span {
+	display: block;
+	min-height: 76px;
+	padding: 14px;
+	background: #f6f7f7;
+	border: 2px solid transparent;
+	border-radius: 9px;
+	cursor: pointer;
+}
+
+.braicapo-radio-card strong,
+.braicapo-radio-card small {
+	display: block;
+}
+
+.braicapo-radio-card small {
+	margin-top: 5px;
+	color: #646970;
+	line-height: 1.35;
+}
+
+.braicapo-radio-card input:checked + span {
+	color: #3f1e9b;
+	background: #f0ecff;
+	border-color: #6938ef;
+}
+
+.braicapo-radio-card input:focus-visible + span {
+	outline: 2px solid #2271b1;
+	outline-offset: 2px;
+}
+
+.braicapo-toggle {
+	display: grid;
+	grid-template-columns: 42px minmax(0, 1fr);
+	gap: 11px;
+	align-items: start;
+	margin: 14px 0;
+}
+
+.braicapo-toggle input {
+	position: absolute;
+	opacity: 0;
+}
+
+.braicapo-toggle-track {
+	position: relative;
+	display: block;
+	width: 40px;
+	height: 22px;
+	margin-top: 1px;
+	background: #8c8f94;
+	border-radius: 999px;
+	cursor: pointer;
+	transition: background 130ms ease;
+}
+
+.braicapo-toggle-track::after {
+	content: "";
+	position: absolute;
+	top: 3px;
+	left: 3px;
+	width: 16px;
+	height: 16px;
+	background: #fff;
+	border-radius: 50%;
+	box-shadow: 0 1px 3px rgba(0,0,0,.28);
+	transition: transform 130ms ease;
+}
+
+.braicapo-toggle input:checked + .braicapo-toggle-track {
+	background: #6938ef;
+}
+
+.braicapo-toggle input:checked + .braicapo-toggle-track::after {
+	transform: translateX(18px);
+}
+
+.braicapo-toggle input:focus-visible + .braicapo-toggle-track {
+	outline: 2px solid #2271b1;
+	outline-offset: 2px;
+}
+
+.braicapo-toggle-copy strong,
+.braicapo-toggle-copy small {
+	display: block;
+}
+
+.braicapo-toggle-copy small {
+	margin-top: 3px;
+	color: #646970;
+	line-height: 1.35;
+}
+
+.braicapo-toggle-grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 0 18px;
+}
+
+.braicapo-toggle--compact {
+	margin: 7px 0;
+	padding: 10px;
+	background: #f6f7f7;
+	border-radius: 8px;
+}
+
+.braicapo-field-row,
+.braicapo-link-fields,
+.braicapo-custom-link-row {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 14px;
+	margin-bottom: 18px;
+}
+
+.braicapo-field-row input,
+.braicapo-link-fields input,
+.braicapo-custom-link-row input {
+	width: 100%;
+	min-height: 40px;
+}
+
+.braicapo-link-fields {
+	grid-template-columns: 1fr;
+	margin-top: 18px;
+}
+
+.braicapo-admin-sidebar {
+	position: sticky;
+	top: 46px;
+}
+
+.braicapo-sidebar-card p {
+	color: #50575e;
+}
+
+.braicapo-copy-row {
+	display: flex;
+	gap: 7px;
+	align-items: stretch;
+}
+
+.braicapo-copy-row code {
+	display: flex;
+	flex: 1;
+	align-items: center;
+	padding: 8px 10px;
+	overflow: auto;
+	background: #f0ecff;
+	border-radius: 5px;
+	white-space: nowrap;
+}
+
+.braicapo-status {
+	display: flex;
+	gap: 8px;
+	align-items: flex-start;
+}
+
+.braicapo-status > span {
+	flex: 0 0 9px;
+	width: 9px;
+	height: 9px;
+	margin-top: 5px;
+	background: #8c8f94;
+	border-radius: 50%;
+}
+
+.braicapo-status--success > span { background: #00a32a; box-shadow: 0 0 0 4px rgba(0,163,42,.12); }
+.braicapo-status--error > span { background: #d63638; box-shadow: 0 0 0 4px rgba(214,54,56,.12); }
+
+.braicapo-preview-card {
+	padding: 18px;
+}
+
+.braicapo-preview-card > .braicapo-player {
+	margin: 13px 0 0;
+}
+
+.braicapo-docs {
+	max-width: 960px;
+	margin-top: 22px;
+}
+
+.braicapo-docs pre {
+	max-width: 100%;
+	padding: 18px;
+	overflow-x: auto;
+	color: #f0ecff;
+	background: #21183a;
+	border-radius: 8px;
+	font-size: 13px;
+	line-height: 1.6;
+}
+
+.braicapo-docs table code {
+	white-space: nowrap;
+}
+
+@media (max-width: 1100px) {
+	.braicapo-admin-columns {
+		grid-template-columns: 1fr;
+	}
+
+	.braicapo-admin-sidebar {
+		position: static;
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 18px;
+	}
+
+	.braicapo-admin-sidebar .braicapo-sidebar-card {
+		margin: 0;
+	}
+
+	.braicapo-preview-card {
+		grid-column: 1 / -1;
+	}
+}
+
+@media (max-width: 782px) {
+	.braicapo-admin-wrap {
+		margin-right: 10px;
+	}
+
+	.braicapo-radio-cards,
+	.braicapo-radio-cards--two,
+	.braicapo-field-row,
+	.braicapo-custom-link-row,
+	.braicapo-toggle-grid,
+	.braicapo-admin-sidebar {
+		grid-template-columns: 1fr;
+	}
+
+	.braicapo-preview-card {
+		grid-column: auto;
+	}
+}

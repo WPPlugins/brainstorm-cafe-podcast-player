@@ -1,0 +1,193 @@
+( function ( blocks, blockEditor, components, element, i18n, serverSideRender ) {
+	'use strict';
+
+	var el = element.createElement;
+	var Fragment = element.Fragment;
+	var InspectorControls = blockEditor.InspectorControls;
+	var useBlockProps = blockEditor.useBlockProps;
+	var PanelBody = components.PanelBody;
+	var TextControl = components.TextControl;
+	var SelectControl = components.SelectControl;
+	var Notice = components.Notice;
+	var __ = i18n.__;
+	var ServerSideRender = serverSideRender.default || serverSideRender;
+
+	var inheritBooleanOptions = [
+		{ label: __( 'Use global setting', 'brainstorm-cafe-podcast-player' ), value: '' },
+		{ label: __( 'On', 'brainstorm-cafe-podcast-player' ), value: 'yes' },
+		{ label: __( 'Off', 'brainstorm-cafe-podcast-player' ), value: 'no' }
+	];
+
+	blocks.registerBlockType( 'brainstorm-cafe/simple-podcast-player', {
+		apiVersion: 3,
+		title: __( 'Brainstorm Cafe Podcast Player', 'brainstorm-cafe-podcast-player' ),
+		category: 'embed',
+		icon: 'controls-volumeon',
+		description: __( 'Display a customizable, searchable podcast episode library from an RSS feed.', 'brainstorm-cafe-podcast-player' ),
+		attributes: {
+			feed: { type: 'string', default: '' },
+			theme: { type: 'string', default: '' },
+			layout: { type: 'string', default: '' },
+			transparent: { type: 'string', default: '' },
+			sticky: { type: 'string', default: '' },
+			perPage: { type: 'integer', default: 0 },
+			maxEpisodes: { type: 'integer', default: 0 },
+			search: { type: 'string', default: '' },
+			seasonFilter: { type: 'string', default: '' },
+			transcripts: { type: 'string', default: '' },
+			chapters: { type: 'string', default: '' }
+		},
+		supports: {
+			align: [ 'wide', 'full' ],
+			html: false,
+			multiple: true
+		},
+		edit: function ( props ) {
+			var attributes = props.attributes;
+			var setAttributes = props.setAttributes;
+			var blockProps = useBlockProps( { className: 'braicapo-block-editor-shell' } );
+			var previewAttributes = Object.assign( {}, attributes, {
+				sticky: 'no',
+				perPage: 3,
+				maxEpisodes: 3,
+				search: 'no',
+				seasonFilter: 'no'
+			} );
+
+			function numberValue( value ) {
+				var parsed = parseInt( value, 10 );
+				return isNaN( parsed ) ? 0 : parsed;
+			}
+
+			return el(
+				Fragment,
+				{},
+				el(
+					InspectorControls,
+					{},
+					el(
+						PanelBody,
+						{ title: __( 'Podcast source', 'brainstorm-cafe-podcast-player' ), initialOpen: true },
+						el( TextControl, {
+							label: __( 'Feed URL override', 'brainstorm-cafe-podcast-player' ),
+							help: __( 'Leave empty to use the feed from Podcast Player in the dashboard.', 'brainstorm-cafe-podcast-player' ),
+							value: attributes.feed,
+							type: 'url',
+							onChange: function ( value ) { setAttributes( { feed: value } ); }
+						} )
+					),
+					el(
+						PanelBody,
+						{ title: __( 'Appearance', 'brainstorm-cafe-podcast-player' ), initialOpen: true },
+						el( SelectControl, {
+							label: __( 'Theme', 'brainstorm-cafe-podcast-player' ),
+							value: attributes.theme,
+							options: [
+								{ label: __( 'Use global theme', 'brainstorm-cafe-podcast-player' ), value: '' },
+								{ label: __( 'Light', 'brainstorm-cafe-podcast-player' ), value: 'light' },
+								{ label: __( 'Dark', 'brainstorm-cafe-podcast-player' ), value: 'dark' }
+							],
+							onChange: function ( value ) { setAttributes( { theme: value } ); }
+						} ),
+						el( SelectControl, {
+							label: __( 'Layout', 'brainstorm-cafe-podcast-player' ),
+							value: attributes.layout,
+							options: [
+								{ label: __( 'Use global layout', 'brainstorm-cafe-podcast-player' ), value: '' },
+								{ label: __( 'List', 'brainstorm-cafe-podcast-player' ), value: 'list' },
+								{ label: __( 'Cards', 'brainstorm-cafe-podcast-player' ), value: 'cards' },
+								{ label: __( 'Compact', 'brainstorm-cafe-podcast-player' ), value: 'compact' }
+							],
+							onChange: function ( value ) { setAttributes( { layout: value } ); }
+						} ),
+						el( SelectControl, {
+							label: __( 'Transparent background', 'brainstorm-cafe-podcast-player' ),
+							value: attributes.transparent,
+							options: inheritBooleanOptions,
+							onChange: function ( value ) { setAttributes( { transparent: value } ); }
+						} ),
+						el( SelectControl, {
+							label: __( 'Sticky shared player', 'brainstorm-cafe-podcast-player' ),
+							value: attributes.sticky,
+							options: inheritBooleanOptions,
+							onChange: function ( value ) { setAttributes( { sticky: value } ); }
+						} )
+					),
+					el(
+						PanelBody,
+						{ title: __( 'Episode browsing', 'brainstorm-cafe-podcast-player' ), initialOpen: false },
+						el( TextControl, {
+							label: __( 'Episodes shown at once', 'brainstorm-cafe-podcast-player' ),
+							help: __( 'Enter 0 to inherit the global setting.', 'brainstorm-cafe-podcast-player' ),
+							value: attributes.perPage,
+							type: 'number',
+							min: 0,
+							max: 50,
+							onChange: function ( value ) { setAttributes( { perPage: numberValue( value ) } ); }
+						} ),
+						el( TextControl, {
+							label: __( 'Episodes available to browse', 'brainstorm-cafe-podcast-player' ),
+							help: __( 'Enter 0 to inherit the global setting; maximum 200.', 'brainstorm-cafe-podcast-player' ),
+							value: attributes.maxEpisodes,
+							type: 'number',
+							min: 0,
+							max: 200,
+							onChange: function ( value ) { setAttributes( { maxEpisodes: numberValue( value ) } ); }
+						} ),
+						el( SelectControl, {
+							label: __( 'Episode search', 'brainstorm-cafe-podcast-player' ),
+							value: attributes.search,
+							options: inheritBooleanOptions,
+							onChange: function ( value ) { setAttributes( { search: value } ); }
+						} ),
+						el( SelectControl, {
+							label: __( 'Season filter', 'brainstorm-cafe-podcast-player' ),
+							value: attributes.seasonFilter,
+							options: inheritBooleanOptions,
+							onChange: function ( value ) { setAttributes( { seasonFilter: value } ); }
+						} )
+					),
+					el(
+						PanelBody,
+						{ title: __( 'Podcasting 2.0', 'brainstorm-cafe-podcast-player' ), initialOpen: false },
+						el( SelectControl, {
+							label: __( 'Transcript links', 'brainstorm-cafe-podcast-player' ),
+							value: attributes.transcripts,
+							options: inheritBooleanOptions,
+							onChange: function ( value ) { setAttributes( { transcripts: value } ); }
+						} ),
+						el( SelectControl, {
+							label: __( 'On-demand chapters', 'brainstorm-cafe-podcast-player' ),
+							value: attributes.chapters,
+							options: inheritBooleanOptions,
+							onChange: function ( value ) { setAttributes( { chapters: value } ); }
+						} )
+					)
+				),
+				el(
+					'div',
+					blockProps,
+					el( Notice, { status: 'info', isDismissible: false }, __( 'This is a live preview of the saved feed. Interactive playback and filtering are available on the published page.', 'brainstorm-cafe-podcast-player' ) ),
+					el( ServerSideRender, {
+						block: 'brainstorm-cafe/simple-podcast-player',
+						attributes: previewAttributes,
+						LoadingResponsePlaceholder: function () {
+							return el( 'div', { className: 'braicapo-block-loading' }, __( 'Loading podcast preview…', 'brainstorm-cafe-podcast-player' ) );
+						}
+					} )
+				)
+			);
+		},
+
+		save: function () {
+			return null;
+		}
+	} );
+}(
+	window.wp.blocks,
+	window.wp.blockEditor,
+	window.wp.components,
+	window.wp.element,
+	window.wp.i18n,
+	window.wp.serverSideRender
+) );

@@ -1,0 +1,22 @@
+.braicapo-block-editor-shell {
+	padding: 10px;
+	border: 1px dashed #8c8f94;
+	border-radius: 8px;
+}
+
+.braicapo-block-editor-shell > .components-notice {
+	margin: 0 0 12px;
+}
+
+.braicapo-block-loading {
+	padding: 40px 20px;
+	color: #50575e;
+	background: #f6f7f7;
+	border-radius: 8px;
+	text-align: center;
+}
+
+.braicapo-block-editor-shell .braicapo-player {
+	margin-block: 0;
+}
+
