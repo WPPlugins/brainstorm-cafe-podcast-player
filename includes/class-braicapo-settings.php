@@ -79,6 +79,7 @@ final class Settings {
 			'layout'                    => 'list',
 			'transparent_background'    => false,
 			'sticky_player'             => false,
+			'remember_progress'         => false,
 			'episodes_per_page'         => 20,
 			'max_episodes'              => 100,
 			'show_search'               => true,
@@ -122,7 +123,29 @@ final class Settings {
 	public function get_all() {
 		$saved = get_option( self::OPTION_NAME, array() );
 		$saved = is_array( $saved ) ? $saved : array();
-		$data  = wp_parse_args( $saved, self::defaults() );
+		$defaults = self::defaults();
+		$data     = $defaults;
+		foreach ( $defaults as $key => $default ) {
+			if ( isset( $saved[ $key ] ) && is_scalar( $saved[ $key ] ) ) {
+				$data[ $key ] = is_bool( $default ) ? in_array( $saved[ $key ], array( true, 1, '1', 'yes', 'on', 'true' ), true ) : $saved[ $key ];
+			}
+		}
+		$data['theme']             = $this->allowed_value( $data['theme'], array( 'light', 'dark' ), 'light' );
+		$data['layout']            = $this->allowed_value( $data['layout'], array( 'list', 'cards', 'compact' ), 'list' );
+		$data['episodes_per_page'] = $this->bounded_int( $data['episodes_per_page'], 1, 50, 20 );
+		$data['max_episodes']      = $this->bounded_int( $data['max_episodes'], $data['episodes_per_page'], 200, 100 );
+		foreach ( array( 'rss_url', 'apple_url', 'spotify_url', 'youtube_url' ) as $key ) {
+			$data[ $key ] = esc_url_raw( (string) $data[ $key ], array( 'http', 'https' ) );
+		}
+		$data['custom_links'] = array();
+		$links = isset( $saved['custom_links'] ) && is_array( $saved['custom_links'] ) ? array_slice( array_values( $saved['custom_links'] ), 0, 2 ) : array();
+		foreach ( $links as $link ) {
+			$link = is_array( $link ) ? $link : array();
+			$data['custom_links'][] = array(
+				'label' => isset( $link['label'] ) && is_scalar( $link['label'] ) ? sanitize_text_field( $link['label'] ) : '',
+				'url'   => isset( $link['url'] ) && is_scalar( $link['url'] ) ? esc_url_raw( $link['url'], array( 'http', 'https' ) ) : '',
+			);
+		}
 
 		if ( ! isset( $data['custom_links'] ) || ! is_array( $data['custom_links'] ) ) {
 			$data['custom_links'] = self::defaults()['custom_links'];
@@ -174,6 +197,11 @@ final class Settings {
 	 */
 	public function sanitize( $input ) {
 		$input    = is_array( $input ) ? $input : array();
+		foreach ( $input as $key => $value ) {
+			if ( 'custom_links' !== $key && ! is_scalar( $value ) ) {
+				unset( $input[ $key ] );
+			}
+		}
 		$old      = $this->get_all();
 		$defaults = self::defaults();
 		$output   = $defaults;
@@ -200,6 +228,7 @@ final class Settings {
 		$checkboxes = array(
 			'transparent_background',
 			'sticky_player',
+			'remember_progress',
 			'show_search',
 			'show_season_filter',
 			'show_podcast_image',
@@ -230,7 +259,7 @@ final class Settings {
 		$custom_links           = isset( $input['custom_links'] ) && is_array( $input['custom_links'] ) ? $input['custom_links'] : array();
 		for ( $index = 0; $index < 2; ++$index ) {
 			$link  = isset( $custom_links[ $index ] ) && is_array( $custom_links[ $index ] ) ? $custom_links[ $index ] : array();
-			$label = isset( $link['label'] ) ? sanitize_text_field( $link['label'] ) : '';
+			$label = isset( $link['label'] ) && is_scalar( $link['label'] ) ? sanitize_text_field( $link['label'] ) : '';
 			$url   = $this->sanitize_optional_url( isset( $link['url'] ) ? $link['url'] : '', 'custom_link_' . $index );
 
 			if ( ( $label && ! $url ) || ( $url && ! $label ) ) {
@@ -275,6 +304,10 @@ final class Settings {
 		wp_enqueue_script( 'braicapo-player' );
 		wp_enqueue_style( 'braicapo-admin', BRAINSTORM_CAFE_PODCAST_PLAYER_URL . 'assets/css/admin.css', array(), BRAINSTORM_CAFE_PODCAST_PLAYER_VERSION );
 		wp_enqueue_script( 'braicapo-admin', BRAINSTORM_CAFE_PODCAST_PLAYER_URL . 'assets/js/admin.js', array(), BRAINSTORM_CAFE_PODCAST_PLAYER_VERSION, true );
+		wp_localize_script( 'braicapo-admin', 'braicapo_admin_l10n', array(
+			'copied' => __( 'Copied', 'brainstorm-cafe-podcast-player' ),
+			'copyFailed' => __( 'Copy failed. Select and copy the text manually.', 'brainstorm-cafe-podcast-player' ),
+		) );
 	}
 
 	/**
@@ -378,6 +411,7 @@ final class Settings {
 
 						<?php $this->render_toggle( 'transparent_background', __( 'Transparent player background', 'brainstorm-cafe-podcast-player' ), __( 'Remove the outer panel background, border, and shadow while keeping the controls readable.', 'brainstorm-cafe-podcast-player' ), $settings['transparent_background'] ); ?>
 						<?php $this->render_toggle( 'sticky_player', __( 'Sticky player after playback starts', 'brainstorm-cafe-podcast-player' ), __( 'Keep the shared controls at the bottom of the browser until dismissed.', 'brainstorm-cafe-podcast-player' ), $settings['sticky_player'] ); ?>
+						<?php $this->render_toggle( 'remember_progress', __( 'Resume where listeners left off', 'brainstorm-cafe-podcast-player' ), __( 'Optional: save listening positions on this browser for up to 30 days. No account or server storage. Listeners can clear saved progress from the player.', 'brainstorm-cafe-podcast-player' ), $settings['remember_progress'] ); ?>
 					</section>
 
 					<section class="braicapo-settings-card">
@@ -389,7 +423,7 @@ final class Settings {
 							<label><span><?php esc_html_e( 'Episodes shown at once', 'brainstorm-cafe-podcast-player' ); ?></span><input type="number" min="1" max="50" name="<?php echo esc_attr( self::OPTION_NAME ); ?>[episodes_per_page]" value="<?php echo esc_attr( $settings['episodes_per_page'] ); ?>"></label>
 							<label><span><?php esc_html_e( 'Episodes available to browse', 'brainstorm-cafe-podcast-player' ); ?></span><input type="number" min="1" max="200" name="<?php echo esc_attr( self::OPTION_NAME ); ?>[max_episodes]" value="<?php echo esc_attr( $settings['max_episodes'] ); ?>"></label>
 						</div>
-						<?php $this->render_toggle( 'show_search', __( 'Episode search', 'brainstorm-cafe-podcast-player' ), __( 'Searches episode titles, descriptions, and authors instantly in the browser.', 'brainstorm-cafe-podcast-player' ), $settings['show_search'] ); ?>
+						<?php $this->render_toggle( 'show_search', __( 'Episode search', 'brainstorm-cafe-podcast-player' ), __( 'Searches episode titles, descriptions, and authors instantly, ignoring common accent differences.', 'brainstorm-cafe-podcast-player' ), $settings['show_search'] ); ?>
 						<?php $this->render_toggle( 'show_season_filter', __( 'Season filter', 'brainstorm-cafe-podcast-player' ), __( 'Appears when the feed provides season numbers.', 'brainstorm-cafe-podcast-player' ), $settings['show_season_filter'] ); ?>
 					</section>
 
@@ -538,6 +572,7 @@ final class Settings {
 /* Hide artwork on small screens */
 @media (max-width: 520px) {
   .braicapo-player .braicapo-episode-image { display: none; }
+  .braicapo-player .braicapo-episode.braicapo-has-image { grid-template-columns: 1fr; }
 }</code></pre>
 				<button type="button" class="button" data-braicapo-copy-previous><?php esc_html_e( 'Copy CSS', 'brainstorm-cafe-podcast-player' ); ?></button>
 			</section>
@@ -613,6 +648,7 @@ final class Settings {
 					<tr><td><code>layout</code></td><td><code>list</code>, <code>cards</code>, <code>compact</code></td><td><?php esc_html_e( 'Episode presentation', 'brainstorm-cafe-podcast-player' ); ?></td></tr>
 					<tr><td><code>transparent</code></td><td><code>yes</code>, <code>no</code></td><td><?php esc_html_e( 'Transparent outer player background', 'brainstorm-cafe-podcast-player' ); ?></td></tr>
 					<tr><td><code>sticky</code></td><td><code>yes</code>, <code>no</code></td><td><?php esc_html_e( 'Sticky shared player after playback starts', 'brainstorm-cafe-podcast-player' ); ?></td></tr>
+					<tr><td><code>resume</code></td><td><code>yes</code>, <code>no</code></td><td><?php esc_html_e( 'Remember listening positions on this browser; off by default', 'brainstorm-cafe-podcast-player' ); ?></td></tr>
 					<tr><td><code>per_page</code></td><td><?php esc_html_e( '1–50', 'brainstorm-cafe-podcast-player' ); ?></td><td><?php esc_html_e( 'Episodes revealed at once', 'brainstorm-cafe-podcast-player' ); ?></td></tr>
 					<tr><td><code>max_episodes</code></td><td><?php esc_html_e( '1–200', 'brainstorm-cafe-podcast-player' ); ?></td><td><?php esc_html_e( 'Episodes loaded from the feed', 'brainstorm-cafe-podcast-player' ); ?></td></tr>
 					<tr><td><code>search</code>, <code>season_filter</code></td><td><code>yes</code>, <code>no</code></td><td><?php esc_html_e( 'Episode browsing controls', 'brainstorm-cafe-podcast-player' ); ?></td></tr>
@@ -749,7 +785,7 @@ final class Settings {
 	 * @return string
 	 */
 	private function sanitize_optional_url( $value, $key ) {
-		$raw = trim( (string) $value );
+		$raw = is_scalar( $value ) ? trim( (string) $value ) : '';
 		if ( '' === $raw ) {
 			return '';
 		}

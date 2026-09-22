@@ -28,7 +28,7 @@ final class Feed_Repository {
 	const PODCAST_NS_LEGACY = 'https://github.com/Podcastindex-org/podcast-namespace/blob/main/docs/1.0.md';
 
 	/** Normalized cache schema, bumped when episode fields change. */
-	const CACHE_SCHEMA = 2;
+	const CACHE_SCHEMA = 3;
 
 	/** Parsed feed cache lifetime. */
 	const CACHE_TTL = HOUR_IN_SECONDS;
@@ -262,7 +262,7 @@ final class Feed_Repository {
 
 			$language = $this->plain_text( isset( $attributes['language'] ) ? $attributes['language'] : '' );
 			$rel      = $this->plain_text( isset( $attributes['rel'] ) ? $attributes['rel'] : '' );
-			$key      = strtolower( $url . '|' . $type . '|' . $language . '|' . $rel );
+			$key      = $url . '|' . strtolower( $type . '|' . $language . '|' . $rel );
 			if ( isset( $seen[ $key ] ) ) {
 				continue;
 			}
@@ -338,8 +338,8 @@ final class Feed_Repository {
 				$is_audio  = in_array( $extension, array( 'mp3', 'm4a', 'aac', 'ogg', 'oga', 'wav', 'flac', 'opus' ), true );
 			}
 
-			$is_known_non_audio = 0 === strpos( strtolower( $type ), 'image/' ) || 0 === strpos( strtolower( $type ), 'video/' );
-			if ( $is_audio || ( ! $is_known_non_audio && ! $result['url'] ) ) {
+			$is_unknown_type = '' === $type || in_array( strtolower( $type ), array( 'application/octet-stream', 'binary/octet-stream' ), true );
+			if ( $is_audio || ( $is_unknown_type && ! $result['url'] ) ) {
 				$result = array(
 					'url'      => $url,
 					'type'     => $type,
@@ -441,7 +441,7 @@ final class Feed_Repository {
 	 */
 	private function item_tag_value( $item, $namespace, $tag ) {
 		$tags = $item->get_item_tags( $namespace, $tag );
-		return ! empty( $tags[0]['data'] ) ? (string) $tags[0]['data'] : '';
+		return isset( $tags[0]['data'] ) && is_scalar( $tags[0]['data'] ) ? (string) $tags[0]['data'] : '';
 	}
 
 	/**
@@ -501,17 +501,32 @@ final class Feed_Repository {
 	 * @return string
 	 */
 	private function format_duration( $duration ) {
-		if ( is_numeric( $duration ) ) {
-			$seconds = absint( $duration );
-			if ( $seconds >= HOUR_IN_SECONDS ) {
-				return sprintf( '%d:%02d:%02d', floor( $seconds / HOUR_IN_SECONDS ), floor( ( $seconds % HOUR_IN_SECONDS ) / MINUTE_IN_SECONDS ), $seconds % MINUTE_IN_SECONDS );
-			}
-
-			return sprintf( '%d:%02d', floor( $seconds / MINUTE_IN_SECONDS ), $seconds % MINUTE_IN_SECONDS );
+		if ( ! is_scalar( $duration ) ) {
+			return '';
 		}
-
-		$duration = preg_replace( '/[^0-9:]/', '', (string) $duration );
-		return is_string( $duration ) ? $duration : '';
+		$value = trim( (string) $duration );
+		if ( preg_match( '/^\d+(?:\.\d+)?$/D', $value ) ) {
+			$seconds = (float) $value;
+		} elseif ( preg_match( '/^(?:\d+:)?\d{1,2}:[0-5]\d$/D', $value ) ) {
+			$parts = array_map( 'intval', explode( ':', $value ) );
+			if ( 3 === count( $parts ) && $parts[1] > 59 ) {
+				return '';
+			}
+			$seconds = 0;
+			foreach ( $parts as $part ) {
+				$seconds = $seconds * 60 + $part;
+			}
+		} else {
+			return '';
+		}
+		if ( ! is_finite( (float) $seconds ) || $seconds > PHP_INT_MAX ) {
+			return '';
+		}
+		$seconds = (int) $seconds;
+		if ( $seconds >= HOUR_IN_SECONDS ) {
+			return sprintf( '%d:%02d:%02d', floor( $seconds / HOUR_IN_SECONDS ), floor( ( $seconds % HOUR_IN_SECONDS ) / MINUTE_IN_SECONDS ), $seconds % MINUTE_IN_SECONDS );
+		}
+		return sprintf( '%d:%02d', floor( $seconds / MINUTE_IN_SECONDS ), $seconds % MINUTE_IN_SECONDS );
 	}
 
 	/**

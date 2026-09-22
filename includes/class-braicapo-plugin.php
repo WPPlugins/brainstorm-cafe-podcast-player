@@ -123,6 +123,14 @@ final class Plugin {
 				'chaptersReady'   => __( 'Chapters ready.', 'brainstorm-cafe-podcast-player' ),
 				'chaptersError'   => __( 'Chapters could not be loaded. You can still open the chapter file.', 'brainstorm-cafe-podcast-player' ),
 				'chapterUntitled' => __( 'Untitled chapter', 'brainstorm-cafe-podcast-player' ),
+				'ready'           => __( 'Ready to play', 'brainstorm-cafe-podcast-player' ),
+				'paused'          => __( 'Paused', 'brainstorm-cafe-podcast-player' ),
+				'finished'        => __( 'Finished', 'brainstorm-cafe-podcast-player' ),
+				'loading'         => __( 'Loading audio…', 'brainstorm-cafe-podcast-player' ),
+				'playbackError'   => __( 'Audio could not be played. Try again or open the audio file.', 'brainstorm-cafe-podcast-player' ),
+				'resumeCleared'   => __( 'Saved progress for this podcast was cleared.', 'brainstorm-cafe-podcast-player' ),
+				/* translators: %1$d: number of visible episodes, %2$d: number of matching episodes. */
+				'results'         => __( 'Showing %1$d of %2$d episodes', 'brainstorm-cafe-podcast-player' ),
 			)
 		);
 
@@ -207,6 +215,7 @@ final class Plugin {
 			'layout'               => '',
 			'transparent'          => '',
 			'sticky'               => '',
+			'resume'               => '',
 			'per_page'             => '',
 			'max_episodes'         => '',
 			'search'               => '',
@@ -248,6 +257,7 @@ final class Plugin {
 			'layout'        => isset( $attributes['layout'] ) ? $attributes['layout'] : '',
 			'transparent'   => isset( $attributes['transparent'] ) ? $attributes['transparent'] : '',
 			'sticky'        => isset( $attributes['sticky'] ) ? $attributes['sticky'] : '',
+			'resume'        => isset( $attributes['resume'] ) ? $attributes['resume'] : '',
 			'per_page'      => isset( $attributes['perPage'] ) ? $attributes['perPage'] : '',
 			'max_episodes'  => isset( $attributes['maxEpisodes'] ) ? $attributes['maxEpisodes'] : '',
 			'search'        => isset( $attributes['search'] ) ? $attributes['search'] : '',

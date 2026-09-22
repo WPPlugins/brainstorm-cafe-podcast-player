@@ -24,7 +24,7 @@ Override these properties on `.braicapo-player` to update both themes and all th
 }
 ```
 
-The complete token list is:
+The main token list is:
 
 | Property | Purpose |
 | --- | --- |
@@ -40,6 +40,13 @@ The complete token list is:
 | `--braicapo-shadow` | Outer player shadow |
 | `--braicapo-radius` | Main corner radius |
 | `--braicapo-font` | Font stack, inherited from the theme by default |
+| `--braicapo-sticky-bg` | Opaque sticky-bar background |
+| `--braicapo-sticky-surface` | Sticky playback-speed surface |
+| `--braicapo-sticky-border` | Sticky-bar borders |
+| `--braicapo-field-bg` | Search and season-control surface |
+| `--braicapo-field-text` | Search and season-control text |
+| `--braicapo-field-placeholder` | Search placeholder |
+| `--braicapo-field-border` | Search and season-control border |
 
 ## Target a theme
 
@@ -117,6 +124,11 @@ To remove those remaining surfaces too:
 | `.braicapo-now-playing` | Full-width current episode title |
 | `.braicapo-custom-audio-controls` | Custom playback-control row |
 | `.braicapo-main-play` | Main play/pause button |
+| `.braicapo-transport` | Rewind, play/pause, forward group |
+| `.braicapo-skip-button` | 15-second rewind and 30-second forward |
+| `.braicapo-playback-feedback` | Audio failure message and recovery link |
+| `.braicapo-results-count` | Visible/matching episode count |
+| `.braicapo-resume-note` | Optional local progress notice and clear control |
 | `.braicapo-progress` | Episode seek bar |
 | `.braicapo-volume-control` | Mute button and volume slider |
 | `.braicapo-browse-controls` | Search and season filter |
@@ -133,3 +145,5 @@ To remove those remaining surfaces too:
 | `.braicapo-load-more` | Progressive episode-loading button |
 
 Keep `.braicapo-player` at the start of custom selectors to prevent rules from affecting other components on the site.
+
+The sticky bar uses its own opaque surface tokens even when transparent mode is enabled. Keep these surfaces opaque for legibility. Keep visible focus outlines and avoid hiding functional controls solely to reduce the bar height.

@@ -3,7 +3,7 @@
  * Plugin Name:       Brainstorm Cafe Podcast Player
  * Plugin URI:        https://brainstormcafe.com/podcast-plugin/
  * Description:       A customizable RSS podcast player—free forever, with no paywalls, subscriptions, license keys, or required accounts.
- * Version:           1.5.2
+ * Version:           1.6.0
  * Requires at least: 6.3
  * Requires PHP:      7.4
  * Author:            Brainstorm Cafe — Matt Lawhead
@@ -36,7 +36,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'BRAINSTORM_CAFE_PODCAST_PLAYER_VERSION', '1.5.2' );
+define( 'BRAINSTORM_CAFE_PODCAST_PLAYER_VERSION', '1.6.0' );
 define( 'BRAINSTORM_CAFE_PODCAST_PLAYER_FILE', __FILE__ );
 define( 'BRAINSTORM_CAFE_PODCAST_PLAYER_PATH', plugin_dir_path( __FILE__ ) );
 define( 'BRAINSTORM_CAFE_PODCAST_PLAYER_URL', plugin_dir_url( __FILE__ ) );

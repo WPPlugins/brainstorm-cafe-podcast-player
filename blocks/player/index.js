@@ -30,6 +30,7 @@
 			layout: { type: 'string', default: '' },
 			transparent: { type: 'string', default: '' },
 			sticky: { type: 'string', default: '' },
+			resume: { type: 'string', default: '' },
 			perPage: { type: 'integer', default: 0 },
 			maxEpisodes: { type: 'integer', default: 0 },
 			search: { type: 'string', default: '' },
@@ -48,6 +49,7 @@
 			var blockProps = useBlockProps( { className: 'braicapo-block-editor-shell' } );
 			var previewAttributes = Object.assign( {}, attributes, {
 				sticky: 'no',
+				resume: 'no',
 				perPage: 3,
 				maxEpisodes: 3,
 				search: 'no',
@@ -111,6 +113,13 @@
 							value: attributes.sticky,
 							options: inheritBooleanOptions,
 							onChange: function ( value ) { setAttributes( { sticky: value } ); }
+						} ),
+						el( SelectControl, {
+							label: __( 'Resume listening on this browser', 'brainstorm-cafe-podcast-player' ),
+							help: __( 'Optional local storage for up to 30 days; no tracking or server storage.', 'brainstorm-cafe-podcast-player' ),
+							value: attributes.resume,
+							options: inheritBooleanOptions,
+							onChange: function ( value ) { setAttributes( { resume: value } ); }
 						} )
 					),
 					el(
@@ -123,7 +132,7 @@
 							type: 'number',
 							min: 0,
 							max: 50,
-							onChange: function ( value ) { setAttributes( { perPage: numberValue( value ) } ); }
+							onChange: function ( value ) { setAttributes( { perPage: Math.max( 0, Math.min( 50, numberValue( value ) ) ) } ); }
 						} ),
 						el( TextControl, {
 							label: __( 'Episodes available to browse', 'brainstorm-cafe-podcast-player' ),
@@ -132,7 +141,7 @@
 							type: 'number',
 							min: 0,
 							max: 200,
-							onChange: function ( value ) { setAttributes( { maxEpisodes: numberValue( value ) } ); }
+							onChange: function ( value ) { setAttributes( { maxEpisodes: Math.max( 0, Math.min( 200, numberValue( value ) ) ) } ); }
 						} ),
 						el( SelectControl, {
 							label: __( 'Episode search', 'brainstorm-cafe-podcast-player' ),

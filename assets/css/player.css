@@ -111,7 +111,7 @@
 .braicapo-player input:focus-visible,
 .braicapo-player select:focus-visible,
 .braicapo-player summary:focus-visible {
-	outline: 3px solid color-mix(in srgb, var(--braicapo-accent) 45%, transparent);
+	outline: 3px solid var(--braicapo-accent);
 	outline-offset: 3px;
 }
 
@@ -306,7 +306,7 @@
 
 .braicapo-custom-audio-controls {
 	display: none;
-	grid-template-columns: 52px minmax(120px, 1fr) minmax(96px, 132px) auto;
+	grid-template-columns: auto minmax(80px, 1fr) minmax(96px, 132px) auto;
 	gap: clamp(0.55rem, 1.6vw, 0.95rem);
 	align-items: center;
 	width: 100%;
@@ -552,7 +552,7 @@
 	bottom: max(12px, env(safe-area-inset-bottom));
 	z-index: 9999;
 	display: grid;
-	grid-template-columns: minmax(160px, 0.8fr) minmax(390px, 1.5fr);
+	grid-template-columns: minmax(120px, 0.6fr) minmax(420px, 1.5fr);
 	gap: 0.75rem 1rem;
 	align-items: center;
 	width: min(940px, calc(100vw - 28px));
@@ -589,7 +589,7 @@
 }
 
 .braicapo-is-sticky.braicapo-player-has-played:not(.braicapo-sticky-dismissed) .braicapo-custom-audio-controls {
-	grid-template-columns: 38px minmax(150px, 1fr) 34px auto;
+	grid-template-columns: auto minmax(150px, 1fr) 34px auto;
 	gap: 0.5rem;
 }
 
@@ -1199,7 +1199,7 @@
 }
 
 .braicapo-is-preview .braicapo-custom-audio-controls {
-	grid-template-columns: 42px minmax(80px, 1fr) auto;
+	grid-template-columns: auto minmax(80px, 1fr) auto;
 }
 
 .braicapo-is-preview .braicapo-main-play {
@@ -1222,7 +1222,7 @@
 
 @media (max-width: 840px) {
 	.braicapo-custom-audio-controls {
-		grid-template-columns: 50px minmax(100px, 1fr) auto auto;
+		grid-template-columns: auto minmax(100px, 1fr) auto auto;
 	}
 
 	.braicapo-main-play {
@@ -1268,7 +1268,7 @@
 	}
 
 	.braicapo-custom-audio-controls {
-		grid-template-columns: 46px minmax(80px, 1fr) 34px auto;
+		grid-template-columns: auto minmax(80px, 1fr) 34px auto;
 		gap: 0.5rem;
 	}
 
@@ -1321,7 +1321,7 @@
 	}
 
 	.braicapo-is-sticky.braicapo-player-has-played:not(.braicapo-sticky-dismissed) .braicapo-custom-audio-controls {
-		grid-template-columns: 36px minmax(90px, 1fr) 32px auto;
+		grid-template-columns: auto minmax(90px, 1fr) 32px auto;
 	}
 
 	.braicapo-is-sticky.braicapo-player-has-played:not(.braicapo-sticky-dismissed) .braicapo-main-play {
@@ -1338,3 +1338,96 @@
 		transition-duration: 0.01ms !important;
 	}
 }
+
+/* Transport, feedback, and narrower containers (1.6.0). */
+.braicapo-transport {
+ display: flex;
+ align-items: center;
+ gap: 5px;
+ min-width: 0;
+}
+.braicapo-player .braicapo-skip-button {
+ display: inline-flex;
+ flex-direction: column;
+ align-items: center;
+ justify-content: center;
+ flex-shrink: 0;
+ width: 32px;
+ min-width: 32px;
+ height: 38px;
+ padding: 2px;
+ color: var(--braicapo-text);
+ background: transparent;
+ border: 1px solid transparent;
+ border-radius: 6px;
+ font-size: 10px;
+ line-height: 1;
+ box-shadow: none;
+ cursor: pointer;
+}
+.braicapo-skip-button svg { width: 18px; height: 18px; }
+.braicapo-player .braicapo-skip-button:hover { color: var(--braicapo-accent); border-color: var(--braicapo-border); }
+.braicapo-player .braicapo-skip-button:disabled { opacity: .45; cursor: default; }
+.braicapo-player .braicapo-results-count,
+.braicapo-player .braicapo-resume-note { margin: .65rem 0; color: var(--braicapo-muted); font-size: .8rem; }
+.braicapo-player .braicapo-clear-progress {
+ padding: .25rem .4rem;
+ border: 1px solid var(--braicapo-border);
+ border-radius: 5px;
+ background: var(--braicapo-field-bg);
+ color: var(--braicapo-text);
+ box-shadow: none;
+ cursor: pointer;
+ font-size: inherit;
+}
+.braicapo-playback-feedback { grid-column: 1 / -1; width: 100%; font-size: .85rem; }
+.braicapo-playback-feedback p { margin: 0 0 .25rem; }
+.braicapo-player .braicapo-episode:focus { outline: 3px solid var(--braicapo-accent); outline-offset: 3px; }
+.braicapo-player .braicapo-episode-description,
+.braicapo-player .braicapo-podcast-description { overflow-wrap: anywhere; }
+.braicapo-player .braicapo-episode-description img,
+.braicapo-player .braicapo-podcast-description img { max-width: 100%; height: auto; }
+.braicapo-player .braicapo-episode-description pre,
+.braicapo-player .braicapo-podcast-description pre { max-width: 100%; overflow-x: auto; }
+.braicapo-is-preview .braicapo-custom-audio-controls { grid-template-columns: auto minmax(40px, 1fr) auto; }
+.braicapo-is-preview .braicapo-transport { gap: 2px; }
+.braicapo-is-preview .braicapo-skip-button { width: 26px; min-width: 26px; }
+@media (max-width: 760px) {
+ .braicapo-is-sticky.braicapo-player-has-played:not(.braicapo-sticky-dismissed) .braicapo-shared-player {
+  grid-template-columns: 1fr;
+  gap: .4rem;
+ }
+ .braicapo-is-sticky.braicapo-player-has-played:not(.braicapo-sticky-dismissed) .braicapo-now-playing > span { display: none; }
+}
+@media (max-width: 620px) {
+ .braicapo-custom-audio-controls { grid-template-columns: auto 34px auto; }
+ .braicapo-custom-audio-controls .braicapo-timeline { grid-column: 1 / -1; grid-row: 2; }
+ .braicapo-custom-audio-controls .braicapo-volume-control { justify-self: end; }
+ .braicapo-custom-audio-controls .braicapo-speed-control { justify-self: end; }
+ .braicapo-is-sticky.braicapo-player-has-played:not(.braicapo-sticky-dismissed) .braicapo-custom-audio-controls { grid-template-columns: auto 32px auto; }
+ .braicapo-is-sticky.braicapo-player-has-played:not(.braicapo-sticky-dismissed) .braicapo-timeline { grid-column: 1 / -1; grid-row: 2; }
+}
+
+/* Use the embed's available space as well as the viewport breakpoints. */
+.braicapo-player.braicapo-is-narrow { padding: 1rem; }
+.braicapo-is-narrow .braicapo-podcast-header.braicapo-has-artwork {
+ grid-template-columns: 86px minmax(0, 1fr);
+ align-items: start;
+}
+.braicapo-is-narrow .braicapo-podcast-title { font-size: 1.55rem; overflow-wrap: anywhere; }
+.braicapo-is-narrow .braicapo-browse-controls { grid-template-columns: minmax(0, 1fr); }
+.braicapo-is-narrow .braicapo-season-filter select { width: 100%; }
+.braicapo-is-narrow.braicapo-layout-cards .braicapo-episodes { grid-template-columns: minmax(0, 1fr); }
+.braicapo-is-narrow .braicapo-episode.braicapo-has-image { grid-template-columns: 76px minmax(0, 1fr); }
+.braicapo-is-narrow .braicapo-shared-player { padding: 1rem; }
+.braicapo-player .braicapo-custom-audio-controls.braicapo-controls-narrow,
+.braicapo-is-sticky.braicapo-player-has-played:not(.braicapo-sticky-dismissed) .braicapo-custom-audio-controls.braicapo-controls-narrow {
+ grid-template-columns: minmax(0, 1fr) 34px auto;
+ gap: .5rem;
+}
+.braicapo-custom-audio-controls.braicapo-controls-narrow .braicapo-timeline { grid-column: 1 / -1; grid-row: 2; }
+.braicapo-controls-narrow .braicapo-volume-control label { display: none; }
+.braicapo-controls-narrow .braicapo-main-play { width: 36px; height: 36px; flex-shrink: 0; }
+.braicapo-player .braicapo-controls-narrow .braicapo-skip-button { width: 28px; min-width: 28px; }
+.braicapo-controls-narrow .braicapo-speed-control { justify-self: end; }
+.braicapo-controls-narrow .braicapo-speed-control select { min-width: 62px; height: 34px; padding-right: 1.45rem; font-size: .72rem; }

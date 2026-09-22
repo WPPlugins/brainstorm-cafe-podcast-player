@@ -2,12 +2,16 @@
 	"$schema": "https://schemas.wp.org/trunk/block.json",
 	"apiVersion": 3,
 	"name": "brainstorm-cafe/simple-podcast-player",
-	"version": "1.5.2",
+	"version": "1.6.0",
 	"title": "Brainstorm Cafe Podcast Player",
 	"category": "embed",
 	"icon": "controls-volumeon",
 	"description": "Display a customizable, searchable podcast episode library from an RSS feed.",
-	"keywords": [ "podcast", "audio", "rss" ],
+	"keywords": [
+		"podcast",
+		"audio",
+		"rss"
+	],
 	"textdomain": "brainstorm-cafe-podcast-player",
 	"editorScript": "braicapo-block-editor",
 	"editorStyle": "braicapo-block-editor",
@@ -57,10 +61,17 @@
 		"chapters": {
 			"type": "string",
 			"default": ""
+		},
+		"resume": {
+			"type": "string",
+			"default": ""
 		}
 	},
 	"supports": {
-		"align": [ "wide", "full" ],
+		"align": [
+			"wide",
+			"full"
+		],
 		"html": false,
 		"multiple": true
 	}

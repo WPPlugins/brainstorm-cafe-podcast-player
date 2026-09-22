@@ -58,6 +58,7 @@ final class Renderer {
 		$config = $this->effective_config( is_array( $overrides ) ? $overrides : array() );
 		if ( $preview ) {
 			$config['sticky_player'] = false;
+			$config['remember_progress'] = false;
 		}
 
 		if ( ! $config['rss_url'] ) {
@@ -109,15 +110,21 @@ final class Renderer {
 			id="<?php echo esc_attr( $instance_id ); ?>"
 			class="<?php echo esc_attr( implode( ' ', $classes ) ); ?>"
 			data-braicapo-player
+			data-braicapo-resume="<?php echo $config['remember_progress'] ? 'true' : 'false'; ?>"
+			data-braicapo-feed-id="<?php echo esc_attr( md5( $config['rss_url'] ) ); ?>"
 			data-per-page="<?php echo esc_attr( $config['episodes_per_page'] ); ?>"
 			aria-label="<?php echo esc_attr( sprintf( /* translators: %s: podcast title. */ __( '%s podcast player', 'brainstorm-cafe-podcast-player' ), $feed['title'] ) ); ?>"
 		>
 			<?php $this->render_podcast_header( $feed, $config ); ?>
 			<?php $this->render_subscribe_links( $feed, $config ); ?>
 			<?php $this->render_shared_player( $first_audio, $config ); ?>
+			<?php if ( $config['remember_progress'] ) : ?>
+				<p class="braicapo-resume-note" data-braicapo-resume-note hidden><span data-braicapo-resume-status role="status"><?php esc_html_e( 'Progress is saved on this browser when storage is available.', 'brainstorm-cafe-podcast-player' ); ?></span> <button type="button" class="braicapo-clear-progress" data-braicapo-clear-progress><?php esc_html_e( 'Clear saved progress', 'brainstorm-cafe-podcast-player' ); ?></button></p>
+			<?php endif; ?>
 
 			<?php if ( $episodes ) : ?>
 				<?php $this->render_browse_controls( $instance_id, $config, $seasons ); ?>
+				<p class="braicapo-results-count" data-braicapo-results-count role="status" aria-live="polite" aria-atomic="true" hidden></p>
 				<div class="braicapo-episodes" data-braicapo-episodes>
 					<?php foreach ( $episodes as $index => $episode ) : ?>
 						<?php $this->render_episode( $episode, $index, $config ); ?>
@@ -143,10 +150,18 @@ final class Renderer {
 	 * @return array
 	 */
 	private function effective_config( $overrides ) {
+		$overrides = array_filter( $overrides, 'is_scalar' );
 		$config = $this->settings->get_all();
 
 		if ( ! empty( $overrides['feed'] ) ) {
-			$config['rss_url'] = esc_url_raw( $overrides['feed'], array( 'http', 'https' ) );
+			$feed_url = esc_url_raw( $overrides['feed'], array( 'http', 'https' ) );
+			if ( $feed_url !== $config['rss_url'] ) {
+				$config['apple_url'] = '';
+				$config['spotify_url'] = '';
+				$config['youtube_url'] = '';
+				$config['custom_links'] = array();
+			}
+			$config['rss_url'] = $feed_url;
 		}
 		if ( ! empty( $overrides['theme'] ) && in_array( $overrides['theme'], array( 'light', 'dark' ), true ) ) {
 			$config['theme'] = $overrides['theme'];
@@ -165,6 +180,7 @@ final class Renderer {
 		$boolean_map = array(
 			'transparent'          => 'transparent_background',
 			'sticky'               => 'sticky_player',
+			'resume'               => 'remember_progress',
 			'search'               => 'show_search',
 			'season_filter'        => 'show_season_filter',
 			'podcast_image'        => 'show_podcast_image',
@@ -293,6 +309,8 @@ final class Renderer {
 				</div>
 
 				<div class="braicapo-custom-audio-controls" data-braicapo-custom-controls role="group" aria-label="<?php esc_attr_e( 'Audio controls', 'brainstorm-cafe-podcast-player' ); ?>">
+					<div class="braicapo-transport">
+						<button type="button" class="braicapo-skip-button" data-braicapo-skip="-15" aria-label="<?php esc_attr_e( 'Rewind 15 seconds', 'brainstorm-cafe-podcast-player' ); ?>" disabled><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M4 9a8 8 0 1 1 0 6M4 3v6h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg><span aria-hidden="true">15</span></button>
 					<button type="button" class="braicapo-main-play" data-braicapo-main-play aria-label="<?php esc_attr_e( 'Play current episode', 'brainstorm-cafe-podcast-player' ); ?>" aria-pressed="false">
 						<span class="braicapo-main-play-symbol" aria-hidden="true">
 							<svg class="braicapo-control-icon braicapo-control-icon-play" viewBox="0 0 24 24" focusable="false"><path d="M8 5v14l11-7z"></path></svg>
@@ -300,6 +318,8 @@ final class Renderer {
 						</span>
 					</button>
 
+						<button type="button" class="braicapo-skip-button" data-braicapo-skip="30" aria-label="<?php esc_attr_e( 'Forward 30 seconds', 'brainstorm-cafe-podcast-player' ); ?>" disabled><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20 9a8 8 0 1 0 0 6M20 3v6h-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path></svg><span aria-hidden="true">30</span></button>
+					</div>
 					<div class="braicapo-timeline">
 						<input class="braicapo-progress" data-braicapo-progress type="range" min="0" max="0" value="0" step="0.1" aria-label="<?php esc_attr_e( 'Seek through episode', 'brainstorm-cafe-podcast-player' ); ?>" disabled>
 						<div class="braicapo-time-display" aria-live="off">
@@ -336,6 +356,10 @@ final class Renderer {
 					</label>
 				</div>
 
+				<div class="braicapo-playback-feedback" data-braicapo-feedback hidden>
+					<p data-braicapo-playback-status role="status" aria-live="polite"></p>
+					<a data-braicapo-open-audio href="<?php echo esc_url( $episode['audio_url'] ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Open audio file', 'brainstorm-cafe-podcast-player' ); ?><span class="screen-reader-text"> <?php esc_html_e( '(opens in a new tab)', 'brainstorm-cafe-podcast-player' ); ?></span></a>
+				</div>
 				<audio class="braicapo-audio" data-braicapo-audio controls preload="none" src="<?php echo esc_url( $episode['audio_url'] ); ?>">
 					<?php esc_html_e( 'Your browser does not support the audio element.', 'brainstorm-cafe-podcast-player' ); ?>
 				</audio>
@@ -437,6 +461,7 @@ final class Renderer {
 							type="button"
 							class="braicapo-play-button"
 							data-braicapo-play
+							data-braicapo-episode-id="<?php echo esc_attr( $episode['id'] ); ?>"
 							data-audio-url="<?php echo esc_url( $episode['audio_url'] ); ?>"
 							data-episode-title="<?php echo esc_attr( $episode['title'] ); ?>"
 							aria-pressed="false"
@@ -445,7 +470,7 @@ final class Renderer {
 								<svg class="braicapo-control-icon braicapo-control-icon-play" viewBox="0 0 24 24" focusable="false"><path d="M8 5v14l11-7z"></path></svg>
 								<svg class="braicapo-control-icon braicapo-control-icon-pause" viewBox="0 0 24 24" focusable="false"><path d="M7 5h4v14H7zm6 0h4v14h-4z"></path></svg>
 							</span>
-							<span data-braicapo-play-label><?php esc_html_e( 'Play episode', 'brainstorm-cafe-podcast-player' ); ?></span>
+							<span data-braicapo-play-label><?php esc_html_e( 'Play episode', 'brainstorm-cafe-podcast-player' ); ?></span><span class="screen-reader-text">: <?php echo esc_html( $episode['title'] ); ?></span>
 						</button>
 						<a class="braicapo-audio-fallback" href="<?php echo esc_url( $episode['audio_url'] ); ?>"><?php esc_html_e( 'Open audio file', 'brainstorm-cafe-podcast-player' ); ?></a>
 					<?php else : ?>

@@ -39,12 +39,16 @@ function brainstorm_cafe_podcast_player_uninstall_current_site() {
 }
 
 if ( is_multisite() ) {
-	$brainstorm_cafe_podcast_player_site_ids = get_sites( array( 'fields' => 'ids' ) );
-	foreach ( $brainstorm_cafe_podcast_player_site_ids as $brainstorm_cafe_podcast_player_site_id ) {
-		switch_to_blog( $brainstorm_cafe_podcast_player_site_id );
-		brainstorm_cafe_podcast_player_uninstall_current_site();
-		restore_current_blog();
-	}
+	$brainstorm_cafe_podcast_player_offset = 0;
+	do {
+		$brainstorm_cafe_podcast_player_site_ids = get_sites( array( 'fields' => 'ids', 'number' => 100, 'offset' => $brainstorm_cafe_podcast_player_offset, 'orderby' => 'id', 'order' => 'ASC' ) );
+		foreach ( $brainstorm_cafe_podcast_player_site_ids as $brainstorm_cafe_podcast_player_site_id ) {
+			switch_to_blog( $brainstorm_cafe_podcast_player_site_id );
+			brainstorm_cafe_podcast_player_uninstall_current_site();
+			restore_current_blog();
+		}
+		$brainstorm_cafe_podcast_player_offset += 100;
+	} while ( 100 === count( $brainstorm_cafe_podcast_player_site_ids ) );
 } else {
 	brainstorm_cafe_podcast_player_uninstall_current_site();
 }

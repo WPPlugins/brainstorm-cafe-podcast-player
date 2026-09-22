@@ -1,10 +1,10 @@
 === Brainstorm Cafe Podcast Player ===
-Contributors: bobdylansdead, brainstormcafe
+Contributors: bobdylansdead
 Tags: podcast, podcast player, rss, audio, episodes
 Requires at least: 6.3
-Tested up to: 7.0
+Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.5.2
+Stable tag: 1.6.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -24,11 +24,13 @@ The plugin is open-source software released under GPLv2 or later, the same licen
 
 = Player and listening experience =
 
-* One polished, full-width shared audio player with play, pause, seek, elapsed-time, volume, mute, and playback-speed controls.
+* One polished, full-width shared audio player with play, pause, 15-second rewind, 30-second forward, seek, elapsed-time, volume, mute, and playback-speed controls.
+* Optional browser-local resume positions, disabled by default, with a listener-accessible clear button.
+* Clear playback error messages with a direct audio-file recovery link.
 * Optional compact sticky player that stays available after playback starts.
 * Complete episode titles displayed above the full-width controls.
 * Responsive layouts for phones, tablets, and desktops.
-* Search, season filtering, and progressive "Show more" browsing.
+* Accent-insensitive search, season filtering, visible result counts, and progressive "Show more" browsing.
 * Expandable episode notes.
 * Native browser audio controls as a no-JavaScript fallback.
 
@@ -77,6 +79,7 @@ Insert the **Brainstorm Cafe Podcast Player** block from the Embed category. The
 * Layout
 * Transparent background
 * Sticky mode
+* Resume listening on this browser
 * Episodes shown at once
 * Total episodes available
 * Search
@@ -107,6 +110,7 @@ Available attributes:
 * `layout`: `list`, `cards`, or `compact`.
 * `transparent`: `yes` or `no`.
 * `sticky`: `yes` or `no`.
+* `resume`: `yes` or `no`. Overrides the optional browser-local progress setting.
 * `per_page`: Episodes revealed at once, from 1 to 50.
 * `max_episodes`: Episodes loaded from the feed, from 1 to 200.
 * `search`: `yes` or `no`.
@@ -127,7 +131,7 @@ Available attributes:
 
 == CSS customization ==
 
-Open Podcast Player > CSS guide for copyable examples and a selector reference. The neighboring Shortcode guide tab documents every shortcode attribute. A longer CSS guide is included at `docs/customizing-css.md` inside the plugin.
+Open Podcast Player > CSS guide for copyable examples and a selector reference. The neighboring Shortcode guide tab documents every shortcode attribute. A longer CSS guide is included at `docs/customizing-css.md` inside the plugin. Detailed release notes are included at `docs/changelog.md`.
 
 Add custom rules in Appearance > Customize > Additional CSS, a child theme, or the site editor. Do not edit the plugin files because updates replace them.
 
@@ -140,6 +144,8 @@ The main design tokens can be overridden in one place:
 WordPress retrieves and caches the RSS feed. The plugin also caches its normalized episode data for one hour. Use **Refresh feed now** on the settings page after publishing an episode when an immediate refresh is needed.
 
 The player supports standard RSS and Atom enclosures plus common iTunes podcast tags for artwork, duration, season, episode number, author, episode type, and explicit-content status. It also detects Podcasting 2.0 `podcast:transcript` and `podcast:chapters` episode tags. Missing optional data is simply omitted.
+
+When a feed override selects a different podcast, site-wide Apple, Spotify, YouTube, and custom destination links are omitted so listeners are not sent to the primary podcast. The RSS link follows the selected feed.
 
 Chapter JSON is never downloaded during the initial page load. A listener first opens the Chapters panel and selects **Load chapters**. Supported chapter markers become buttons that seek the shared audio player to the chapter start time.
 
@@ -156,7 +162,9 @@ Those independently operated podcast and platform hosts have their own terms and
 
 == Privacy ==
 
-Brainstorm Cafe Podcast Player does not collect analytics or personal information and does not send usage data to Brainstorm Cafe. Search, season filtering, pagination, audio controls, and chapter navigation run in the visitor's browser.
+Brainstorm Cafe Podcast Player does not collect analytics or send usage data to Brainstorm Cafe. Search, season filtering, pagination, audio controls, and chapter navigation run in the visitor's browser.
+
+The optional **Resume where listeners left off** setting is off by default. When enabled, the plugin uses this website origin's browser localStorage (`braicapo_resume_v1`) for episode identifiers, listening positions, and last-save timestamps. It keeps at most 100 positions; positions older than 30 days are ignored and removed on the next successful save or clear action. This data stays in the browser and is not sent to WordPress or Brainstorm Cafe. It does not sync between devices or browsers. Listeners can choose **Clear saved progress** for a podcast, or clear the website's browser data. With this option disabled, the plugin neither reads nor writes resume data. Playback continues if storage is unavailable.
 
 == Support ==
 
@@ -200,9 +208,37 @@ The episode remains visible, but its action is labeled "Audio unavailable."
 
 = Why do chapters ask me to load them? =
 
-Podcasting 2.0 chapter files are hosted separately from the RSS feed. Loading them only after a listener chooses avoids hidden third-party requests and keeps the initial episode list fast. If browser access is unavailable, the original chapter file can still be opened directly.
+Podcasting 2.0 chapter files are hosted separately from the RSS feed. Loading them only after a listener chooses avoids hidden third-party requests and keeps the initial episode list fast. If browser access is unavailable, the original chapter file can still be opened directly. Chapter requests time out after 15 seconds and accept files up to 1 MiB (streamed byte limit in modern browsers). Up to 250 visible chapter markers are displayed.
 
 == Changelog ==
+
+= 1.6.0 =
+
+* Added 15-second rewind and 30-second forward buttons, with safe beginning/end limits.
+* Added optional browser-local resume positions, disabled by default, with settings, block and shortcode controls and a clear-progress button.
+* Added playback error messages and direct audio-file recovery links; blocked storage no longer prevents normal playback.
+* Fixed pending chapter jumps affecting newly selected episodes, and start chapter playback from the original user gesture.
+* Added a 15-second chapter timeout, 1 MiB response limit, retry behavior and stricter chapter timestamp validation.
+* Kept playback speed consistent when changing episodes and synchronized the displayed ready, playing, paused and finished states.
+* Prevented multiple sticky players overlapping after switching between embeds.
+* Added accent-insensitive episode search and accessible counts of visible/matching episodes.
+* Improved focus after chapter loading, sticky dismissal and Show more; respect reduced-motion preferences during scrolling.
+* Hardened settings and shortcode handling against unexpected array values and malformed saved options.
+* Prevented a feed override from inheriting another podcast's platform and custom subscription links.
+* Preserved season zero and case-sensitive transcript URLs; exclude known non-audio document enclosures and validate durations.
+* Updated the normalized feed cache schema so corrected episode data is rebuilt automatically.
+* Fixed multisite uninstall to process sites in batches beyond the first 100, while respecting each site's cleanup choice.
+* Added translated clipboard success/failure feedback and fallback copying when the Clipboard API is denied.
+* Improved transport controls in narrow columns and small viewports, focus visibility and long-content wrapping.
+* Expanded privacy, CSS, shortcode and release documentation. Retained WordPress 7.1 compatibility metadata, WordPress 6.3 minimum and PHP 7.4 minimum.
+
+= 1.5.4 =
+
+* Confirmed compatibility with WordPress 7.1.
+
+= 1.5.3 =
+
+* Removed an invalid contributor entry so the readme lists only the verified WordPress.org plugin owner.
 
 = 1.5.2 =
 
@@ -277,3 +313,9 @@ Podcasting 2.0 chapter files are hosted separately from the RSS feed. Loading th
 = 1.0.0 =
 
 * Initial release.
+
+== Upgrade Notice ==
+
+= 1.6.0 =
+
+Playback and accessibility improvements, optional browser-local resume, and reliability fixes. Existing settings and embeds are retained; resume remains off until enabled.
