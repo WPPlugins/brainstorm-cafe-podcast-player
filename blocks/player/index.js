@@ -116,7 +116,7 @@
 						} ),
 						el( SelectControl, {
 							label: __( 'Resume listening on this browser', 'brainstorm-cafe-podcast-player' ),
-							help: __( 'Optional local storage for up to 30 days; no tracking or server storage.', 'brainstorm-cafe-podcast-player' ),
+							help: __( 'Optional browser storage. Positions older than 30 days are ignored and removed on the next save or clear.', 'brainstorm-cafe-podcast-player' ),
 							value: attributes.resume,
 							options: inheritBooleanOptions,
 							onChange: function ( value ) { setAttributes( { resume: value } ); }

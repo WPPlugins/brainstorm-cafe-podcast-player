@@ -4,7 +4,7 @@ Tags: podcast, podcast player, rss, audio, episodes
 Requires at least: 6.3
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 1.6.0
+Stable tag: 1.6.2
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -12,7 +12,7 @@ A polished RSS podcast player with themes, layouts, search, sticky controls, and
 
 == Description ==
 
-Brainstorm Cafe Podcast Player turns any public podcast RSS feed into a polished, searchable episode library for your WordPress website.
+Brainstorm Cafe Podcast Player turns a compatible public podcast RSS feed into a polished, searchable episode library for your WordPress website.
 
 Add your feed once, choose the layout, theme, and details you want to show, then place the player with a block or shortcode. The plugin plays media from your existing podcast host; it does not require you to republish episodes in WordPress.
 
@@ -27,7 +27,7 @@ The plugin is open-source software released under GPLv2 or later, the same licen
 * One polished, full-width shared audio player with play, pause, 15-second rewind, 30-second forward, seek, elapsed-time, volume, mute, and playback-speed controls.
 * Optional browser-local resume positions, disabled by default, with a listener-accessible clear button.
 * Clear playback error messages with a direct audio-file recovery link.
-* Optional compact sticky player that stays available after playback starts.
+* Optional compact sticky player that stays available after playback starts and stays opaque when the outer player is transparent.
 * Complete episode titles displayed above the full-width controls.
 * Responsive layouts for phones, tablets, and desktops.
 * Accent-insensitive search, season filtering, visible result counts, and progressive "Show more" browsing.
@@ -143,6 +143,10 @@ The main design tokens can be overridden in one place:
 
 WordPress retrieves and caches the RSS feed. The plugin also caches its normalized episode data for one hour. Use **Refresh feed now** on the settings page after publishing an episode when an immediate refresh is needed.
 
+Use the actual public RSS or Atom URL, not a podcast website page. Feed requests accept responses up to 10 MiB, use a timeout of at most 10 seconds and follow at most three redirects. These limits apply to the feed document, not the episode audio files. HTTPS requests verify certificates, and WordPress validates the server-side destination.
+
+Descriptions and show notes retain basic formatting, links, tables and images. Malformed tags are balanced to protect the surrounding player layout. Description fragments larger than 128 KiB are shown as plain text to bound formatting work; the text is retained. Publisher-supplied styles, classes, IDs, player attributes, forms and embedded controls are removed so feed content cannot impersonate the player or restyle the page.
+
 The player supports standard RSS and Atom enclosures plus common iTunes podcast tags for artwork, duration, season, episode number, author, episode type, and explicit-content status. It also detects Podcasting 2.0 `podcast:transcript` and `podcast:chapters` episode tags. Missing optional data is simply omitted.
 
 When a feed override selects a different podcast, site-wide Apple, Spotify, YouTube, and custom destination links are omitted so listeners are not sent to the primary podcast. The RSS link follows the selected feed.
@@ -165,6 +169,8 @@ Those independently operated podcast and platform hosts have their own terms and
 Brainstorm Cafe Podcast Player does not collect analytics or send usage data to Brainstorm Cafe. Search, season filtering, pagination, audio controls, and chapter navigation run in the visitor's browser.
 
 The optional **Resume where listeners left off** setting is off by default. When enabled, the plugin uses this website origin's browser localStorage (`braicapo_resume_v1`) for episode identifiers, listening positions, and last-save timestamps. It keeps at most 100 positions; positions older than 30 days are ignored and removed on the next successful save or clear action. This data stays in the browser and is not sent to WordPress or Brainstorm Cafe. It does not sync between devices or browsers. Listeners can choose **Clear saved progress** for a podcast, or clear the website's browser data. With this option disabled, the plugin neither reads nor writes resume data. Playback continues if storage is unavailable.
+
+If the browser prevents saved progress from being cleared, the player reports the failure and directs the listener to the website's browser-data controls instead of reporting success.
 
 == Support ==
 
@@ -208,9 +214,42 @@ The episode remains visible, but its action is labeled "Audio unavailable."
 
 = Why do chapters ask me to load them? =
 
-Podcasting 2.0 chapter files are hosted separately from the RSS feed. Loading them only after a listener chooses avoids hidden third-party requests and keeps the initial episode list fast. If browser access is unavailable, the original chapter file can still be opened directly. Chapter requests time out after 15 seconds and accept files up to 1 MiB (streamed byte limit in modern browsers). Up to 250 visible chapter markers are displayed.
+Podcasting 2.0 chapter files are hosted separately from the RSS feed. Loading them only after a listener chooses avoids hidden third-party requests and keeps the initial episode list fast. If browser access is unavailable, the original chapter file can still be opened directly. Chapter requests time out after 15 seconds and accept files up to 1 MiB. Modern browsers enforce the byte limit during streaming; the fallback checks the UTF-8 byte size before parsing. Up to 250 visible chapter markers are displayed.
 
 == Changelog ==
+
+= 1.6.2 =
+
+* Validated normalized cached feed and episode structures before rendering; malformed entries are discarded and rebuilt instead of causing PHP warnings or type errors.
+* Rejected malformed cached error values rather than casting them to text.
+* Balanced allowed show-note markup so unmatched publisher tags do not disrupt the surrounding player layout.
+* Displayed description fragments larger than 128 KiB as safe plain text to bound HTML balancing work, with stable entity handling on repeated sanitization.
+* Fixed returning to an earlier duplicate player so it resumes from the latest shared position.
+* Preserved explicit manual seeks, skips and chapter choices instead of overriding them with automatic resume.
+* Suppressed old-position restoration for the current page session after a blocked progress-clear operation, while retaining accurate failure feedback.
+* Corrected feed-refresh notices and dashboard help about browser-storage retention.
+* Advanced the normalized cache schema, retaining existing settings, shortcodes, blocks and CSS selectors.
+* Verified WordPress 7.1.4, the minimum WordPress 6.3 release line and PHP 7.4/8.3/8.5 integration, plus the current block-editor iframe on native PHP 8.4.
+* Completed Plugin Check 2.2.0 with runtime checks enabled; updated detailed release notes and publication copy.
+
+
+= 1.6.1 =
+
+* Restricted feed-description HTML and sanitized it again when rendered, removing player hooks, page styling, forms and embedded controls while preserving basic formatting.
+* Scoped JavaScript controls to their owning player and excluded description content and nested player lookalikes.
+* Required absolute HTTP/HTTPS feed and media URLs without embedded credentials; validated audio sources and recovery links before use.
+* Limited feed responses to 10 MiB, request timeouts to 10 seconds and redirects to three; enforced safe URL checks and TLS verification, and disabled website-to-feed discovery.
+* Fixed manual refresh to clear legacy and current WordPress global feed caches and bypass the parser cache during a forced refresh.
+* Scoped temporary feed hooks to the requested feed and removed them even after exceptions.
+* Restricted normalized-cache cleanup to valid plugin cache keys and bounded the cache-key registry.
+* Required explicit true values for checkbox settings and uninstall cleanup; malformed false values no longer enable deletion or resume.
+* Preserved multisite blog context after cleanup exceptions and handled malformed saved feed URLs safely.
+* Saved the active player's progress before a duplicate embed resumes the same episode.
+* Reported blocked progress clearing accurately and bounded stored progress input before JSON parsing.
+* Enforced chapter UTF-8 byte limits in the non-streaming fallback and validated the final response URL.
+* Accepted valid minute-based durations longer than 99 minutes.
+* Updated the normalized-feed cache schema and clarified feed limits, supported show-note formatting and browser-storage retention.
+* Retained existing settings, embeds, WordPress 7.1 tested metadata, WordPress 6.3 minimum, PHP 7.4 minimum and the free-forever commitment.
 
 = 1.6.0 =
 
@@ -315,6 +354,15 @@ Podcasting 2.0 chapter files are hosted separately from the RSS feed. Loading th
 * Initial release.
 
 == Upgrade Notice ==
+
+= 1.6.2 =
+
+Cache recovery, malformed show-note handling and resume fixes, with all 1.6.1 hardening included. Verified with WordPress 7.1.4. Existing settings and embeds remain; unusually large descriptions use plain text.
+
+
+= 1.6.1 =
+
+Security and reliability fixes for feed HTML, URLs, caching, cleanup and resume. Use a direct RSS/Atom URL; feeds are limited to 10 MiB and custom feed styling is removed. Existing settings and embeds are retained.
 
 = 1.6.0 =
 

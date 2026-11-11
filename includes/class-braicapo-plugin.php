@@ -129,6 +129,7 @@ final class Plugin {
 				'loading'         => __( 'Loading audio…', 'brainstorm-cafe-podcast-player' ),
 				'playbackError'   => __( 'Audio could not be played. Try again or open the audio file.', 'brainstorm-cafe-podcast-player' ),
 				'resumeCleared'   => __( 'Saved progress for this podcast was cleared.', 'brainstorm-cafe-podcast-player' ),
+				'resumeClearFailed' => __( 'Saved progress could not be cleared. Clear this website’s browser data instead.', 'brainstorm-cafe-podcast-player' ),
 				/* translators: %1$d: number of visible episodes, %2$d: number of matching episodes. */
 				'results'         => __( 'Showing %1$d of %2$d episodes', 'brainstorm-cafe-podcast-player' ),
 			)

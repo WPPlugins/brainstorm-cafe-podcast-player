@@ -248,7 +248,7 @@ final class Settings {
 			'cleanup_on_uninstall',
 		);
 		foreach ( $checkboxes as $key ) {
-			$output[ $key ] = ! empty( $input[ $key ] );
+			$output[ $key ] = isset( $input[ $key ] ) && in_array( $input[ $key ], array( true, 1, '1', 'yes', 'on', 'true' ), true );
 		}
 
 		foreach ( array( 'apple_url', 'spotify_url', 'youtube_url' ) as $key ) {
@@ -364,7 +364,7 @@ final class Settings {
 		settings_errors( self::OPTION_NAME );
 		if ( ! empty( $_GET['braicapo_refreshed'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
 			?>
-			<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'The feed cache was cleared and the preview was refreshed.', 'brainstorm-cafe-podcast-player' ); ?></p></div>
+			<div class="notice notice-success is-dismissible"><p><?php esc_html_e( 'The feed cache was cleared. Check Feed status below for the latest connection result.', 'brainstorm-cafe-podcast-player' ); ?></p></div>
 			<?php
 		}
 		?>
@@ -411,7 +411,7 @@ final class Settings {
 
 						<?php $this->render_toggle( 'transparent_background', __( 'Transparent player background', 'brainstorm-cafe-podcast-player' ), __( 'Remove the outer panel background, border, and shadow while keeping the controls readable.', 'brainstorm-cafe-podcast-player' ), $settings['transparent_background'] ); ?>
 						<?php $this->render_toggle( 'sticky_player', __( 'Sticky player after playback starts', 'brainstorm-cafe-podcast-player' ), __( 'Keep the shared controls at the bottom of the browser until dismissed.', 'brainstorm-cafe-podcast-player' ), $settings['sticky_player'] ); ?>
-						<?php $this->render_toggle( 'remember_progress', __( 'Resume where listeners left off', 'brainstorm-cafe-podcast-player' ), __( 'Optional: save listening positions on this browser for up to 30 days. No account or server storage. Listeners can clear saved progress from the player.', 'brainstorm-cafe-podcast-player' ), $settings['remember_progress'] ); ?>
+						<?php $this->render_toggle( 'remember_progress', __( 'Resume where listeners left off', 'brainstorm-cafe-podcast-player' ), __( 'Optional browser storage. Positions older than 30 days are ignored and removed on the next successful save or clear. No account or server storage.', 'brainstorm-cafe-podcast-player' ), $settings['remember_progress'] ); ?>
 					</section>
 
 					<section class="braicapo-settings-card">

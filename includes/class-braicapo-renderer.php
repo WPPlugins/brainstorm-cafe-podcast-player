@@ -237,7 +237,7 @@ final class Renderer {
 					<p class="braicapo-podcast-author"><?php echo esc_html( $feed['author'] ); ?></p>
 				<?php endif; ?>
 				<?php if ( $config['show_podcast_description'] && ! empty( $feed['description'] ) ) : ?>
-					<div class="braicapo-podcast-description"><?php echo wp_kses_post( $feed['description'] ); ?></div>
+					<div class="braicapo-podcast-description"><?php echo wp_kses_post( Feed_Repository::sanitize_description( $feed['description'] ) ); ?></div>
 				<?php endif; ?>
 			</div>
 		</header>
@@ -449,7 +449,7 @@ final class Renderer {
 				<?php if ( $config['show_episode_descriptions'] && $episode['description'] ) : ?>
 					<details class="braicapo-episode-notes">
 						<summary><?php esc_html_e( 'Show notes', 'brainstorm-cafe-podcast-player' ); ?></summary>
-						<div class="braicapo-episode-description"><?php echo wp_kses_post( $episode['description'] ); ?></div>
+						<div class="braicapo-episode-description"><?php echo wp_kses_post( Feed_Repository::sanitize_description( $episode['description'] ) ); ?></div>
 					</details>
 				<?php endif; ?>
 

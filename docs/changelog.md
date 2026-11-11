@@ -1,3 +1,172 @@
+# Brainstorm Cafe Podcast Player 1.6.2 — audit and detailed changelog
+
+Prepared: **11 November 2026**. Code baseline: **1.6.1**. The public WordPress.org listing and downloadable package were **1.6.0** when checked. Version 1.6.2 includes the intervening 1.6.1 fixes; you can publish 1.6.2 directly without publishing 1.6.1 first.
+
+## WordPress compatibility
+
+The latest stable WordPress release checked is **7.1.4**, released 28 October 2026. WordPress 7.2 is still a prerelease and is not claimed as supported by this audit. The plugin's readme correctly keeps `Tested up to: 7.1`: WordPress.org adds the maintenance-release number when displaying that field. Requirements remain WordPress **6.3** and PHP **7.4**.
+
+| Environment | Work completed |
+|---|---|
+| WordPress 7.1.4 / PHP 8.3.33 | All 57 PHP integration assertions, 34 Chromium scenarios, six responsive/accessibility fixtures |
+| WordPress 7.1.4 / PHP 8.5.10 | All 57 PHP integration assertions |
+| WordPress 6.3.14 / PHP 7.4.33 | All 57 PHP integration assertions on the minimum supported WordPress release line |
+| WordPress 7.1.4 / native PHP 8.4.24 | Full default Plugin Check 2.2.0 suite with runtime checks enabled; four actual block-editor/front-end scenarios |
+| PHP 7.4.33 and 8.3.33 | Eight PHP files parsed; multisite uninstall and cleanup edge cases passed |
+
+The three PHP integration environments use WordPress Playground and SQLite. The separate native PHP installation also uses WordPress's SQLite integration. Production MySQL/MariaDB, Safari, Firefox, the site's real feed and active theme are not covered by those fixtures. Minimum-line testing used 6.3.14, not the original unpatched 6.3.0.
+
+## New fixes in 1.6.2
+
+### Feed content and cached data
+
+1. **Recover from malformed normalized caches.** Cached feeds are now checked for the expected feed URL, field types, episode count, episode metadata and transcript/chapter structure before use. Incomplete or malformed entries are discarded and rebuilt. A malformed cached episode previously reached the renderer and could raise a PHP type error.
+2. **Validate cached error messages.** Only string error messages are reused. An array or another unexpected value is no longer cast to a string and exposed as a warning or misleading message.
+3. **Contain malformed show-note markup.** The formatting allowlist is followed by WordPress tag balancing. Unmatched opening or closing tags from a publisher can no longer escape the intended description container in the reproduced case and disrupt the rest of the player.
+4. **Bound the expensive formatting step.** Description fragments larger than 128 KiB are displayed as escaped plain text instead of passing through HTML balancing. Their text remains available; rich formatting and images in that exceptionally large fragment are removed. This limit is per description, not per audio file. Entity handling remains stable when descriptions are sanitized again during rendering.
+5. **Advance the normalized cache schema from 4 to 5.** Feed data rebuilds automatically using the new handling. Settings do not need migration.
+
+These are defensive and reliability fixes demonstrated by local fixtures. This audit does not establish a live-site compromise or constitute a security certification.
+
+### Playback and local resume
+
+6. **Resume correctly when returning to an earlier duplicate embed.** If player A starts an episode, player B takes over and moves forward, returning to A now reads the latest shared saved position. Previously, A's earlier resume attempt could prevent that second restore.
+7. **Respect a listener's explicit seek.** A manual seek, skip or chapter choice made in a paused player takes priority over an automatic resume restore when playback starts. Another embed's saved position no longer replaces the listener's chosen point.
+8. **Honor a failed clear for the current page session.** When browser storage prevents removal of saved progress, the player still reports that failure, and it suppresses restoration of the old position during that page session. The saved browser data is not falsely reported as deleted; a page reload may still see it until deletion succeeds or the listener clears site data.
+
+### Administration and release materials
+
+9. **Make feed-refresh feedback accurate.** The dashboard says the cache was cleared and points to Feed status for the connection result. It no longer promises that a successful preview refresh occurred when the feed may be unavailable.
+10. **Correct the dashboard's retention explanation.** Positions older than 30 days are ignored and removed on a later successful save or clear. The help no longer implies background deletion while the website is unused.
+11. **Align release metadata at 1.6.2.** Plugin header, runtime asset version, block metadata and readme stable tag match. Existing settings, shortcode, block identifier and CSS customization API are retained.
+12. **Update publication materials.** The ready-to-publish WordPress.org readme documents the changes and description limits. Replacement BrainstormCafe page copy covers current features and removes obsolete shortcode aliases. Download links use the WordPress.org listing to avoid another hard-coded stale ZIP link.
+13. **Improve the test harness.** It now verifies the actual WordPress/PHP versions before accepting results and isolates malformed-feed browser fixtures from normal visual checks. These changes are confined to the review bundle; no test code ships in the plugin.
+
+## Included improvements since public version 1.6.0
+
+Version 1.6.2 also includes all 1.6.1 changes:
+
+- A dedicated feed-HTML allowlist removes publisher classes, IDs, inline styles, player hooks, forms and embedded controls; descriptions are sanitized again at output.
+- Browser controls are scoped to their owning player and ignore control-shaped markup within feed descriptions.
+- Feed/media URLs must be absolute HTTP/HTTPS URLs without embedded credentials. Audio sources and recovery links are validated before use; chapter files remain HTTPS-only.
+- Feed documents are limited to 10 MiB, requests to at most 10 seconds and three redirects, with WordPress destination validation and HTTPS certificate checking. Configuration must supply the direct RSS/Atom URL.
+- Manual refresh clears the plugin cache and both relevant WordPress feed-cache forms, and forced retrieval bypasses the parser cache. Temporary request hooks are removed even when fetching raises an exception.
+- Cache cleanup accepts only the exact plugin key format. Checkbox and uninstall values must explicitly mean true; malformed values no longer accidentally enable cleanup or resume.
+- Multisite cleanup restores the previous blog context after exceptions and tolerates malformed stored feed URLs.
+- Duplicate-player takeover saves the active position before looking up resume data. Oversized local progress data is ignored, and failed deletion is reported accurately.
+- The non-streaming chapter fallback checks UTF-8 bytes, not character count, against the 1 MiB limit. Final chapter-response URLs are validated.
+- Long minute durations such as `125:07` are accepted and displayed correctly.
+
+The complete earlier release notes remain in the plugin's `docs/changelog.md` and `readme.txt`.
+
+## Audit coverage and findings
+
+| Area reviewed | Result |
+|---|---|
+| Admin permissions and request validation | Existing capability checks, Settings API validation and refresh nonce protection retained; no new public write endpoint added |
+| Remote feed retrieval | Existing safe WordPress HTTP handling, TLS checks, size/timeout/redirect limits and scoped hooks verified by fixtures |
+| Feed HTML and output escaping | New balancing and large-fragment handling; unsafe attributes and control impersonation regressions still pass |
+| Stored settings and normalized caches | Malformed settings recover; new cache-shape validation prevents renderer crashes |
+| Front-end source and chapter handling | Unsafe media URLs, invalid timestamps, response limits, retry and error recovery checks pass |
+| Resume privacy and coordination | Default-off storage behavior retained; duplicate handoff, manual seek and blocked-clear regressions fixed |
+| Uninstall and multisite | 205 sites visited; exactly 103 opted-in sites cleaned; context restored; six false cleanup values preserve settings |
+| Block integration | API v3 preview renders with styles inside the 7.1.4 editor iframe; changes save and render on the front end |
+| Responsive layout and accessibility | Six theme/layout/width fixtures, including 320px and a narrow desktop column; no horizontal overflow or automated axe violations |
+| WordPress.org packaging | Unique prefixes, text domain, contributor, contact, version fields and clean archive checked |
+
+## Validation evidence
+
+- **57 PHP assertions per integration configuration:** 21 existing behavior checks, 29 security/cache checks and 7 new cache/HTML checks.
+- **34 Chromium scenarios:** 16 general player scenarios, 8 edge cases, 6 earlier security scenarios and 4 new regressions.
+- **4 native WordPress editor scenarios:** iframe preview and styles, attribute updates and save, published output, and absence of uncaught JavaScript errors.
+- **Plugin Check 2.2.0:** default stable checks completed with runtime checks explicitly enabled, in update mode, with no errors or warnings. No check/category exclusions or ignored warnings were used. Experimental checks are not included.
+- **Additional static scans:** escaping, translation-domain and configured unique-prefix scans report zero errors and warnings.
+- **Syntax and package checks:** PHP, JavaScript, CSS and JSON parsing; metadata alignment; one plugin root; archive integrity; exact source-byte match; exclusion of tests and dependencies.
+
+Automated accessibility results apply to the tested fixtures, not an accessibility certification. Plugin Check is not WordPress.org approval. Cross-tab or cross-device resume synchronization is not implemented. No production site or WordPress.org repository was changed by this work.
+
+## Before publishing
+
+Install the ZIP over the existing plugin on staging using **Replace current with uploaded**. Do not uninstall first. Check your actual RSS feed, refresh, search, playback, chapters, sticky player and any enabled resume setting. Then use the accompanying WordPress.org update guide. Both 1.6.0 and 1.6.1 installations can update directly to 1.6.2.
+
+## Sources checked
+
+- [WordPress release archive](https://wordpress.org/download/releases/)
+- [Public plugin listing](https://wordpress.org/plugins/brainstorm-cafe-podcast-player/advanced/)
+- [Readme metadata behavior](https://developer.wordpress.org/plugins/wordpress-org/how-your-readme-txt-works/)
+- [WordPress tag balancing](https://developer.wordpress.org/reference/functions/force_balance_tags/)
+
+---
+
+# Previous release: 1.6.1
+
+The following historical report describes the earlier release and its own test environment. Current validation results are above.
+
+# Brainstorm Cafe Podcast Player 1.6.1 — detailed changelog
+
+Baseline: **1.6.0**. This maintenance release hardens the boundary between remote podcast content and player controls, and fixes cache refresh, progress handoff and cleanup behavior.
+
+## Security improvements
+
+- **Restricted remote HTML.** Podcast descriptions and episode notes now use a formatting-specific allowlist. Text, headings, lists, links, images and tables remain supported. Classes, IDs, inline styles, `data-*` player hooks, forms, embedded controls and event attributes are removed. The previous general post-HTML sanitizer allowed attributes that could imitate player controls.
+- **Sanitized cached descriptions at output.** Rendering reapplies the restricted allowlist, so cached or externally modified descriptions do not bypass the new boundary. The normalized-feed cache schema advances from 3 to 4.
+- **Scoped browser controls.** Player initialization selects controls only within their owning player, excludes description regions and ignores player lookalikes nested inside descriptions. Audio, episode and chapter selectors also require their expected element types.
+- **Validated media sources.** Feed/media URL normalization accepts absolute HTTP or HTTPS URLs with a hostname and no embedded credentials. Browser playback validates episode URLs before assigning the audio source or recovery link. Chapter URLs remain HTTPS-only; the final response URL is checked before its content is used.
+- **Bounded feed retrieval.** Feed response bodies are limited to 10 MiB, HTTP request timeouts to at most 10 seconds, and redirects to at most three. Requests enable WordPress's unsafe-URL rejection and HTTPS certificate verification. Website-page feed discovery is disabled; configuration must supply the actual feed URL. These are feed-document limits, not audio-file limits.
+- **Contained temporary filters.** Cache-lifetime and HTTP hooks apply only to the requested feed and are removed in a `finally` block, including when fetching raises an exception.
+- **Limited cache deletion.** Normalized cache registries accept only the plugin's exact cache-key format and retain at most 200 keys. Clearing or uninstalling ignores unrelated keys and malformed registry entries.
+- **Required explicit cleanup consent.** Settings and uninstall accept explicit true values rather than treating strings such as `false` as enabled. Malformed feed URL values no longer produce array-conversion warnings during uninstall. Multisite cleanup restores blog context even if a site's cleanup raises an exception.
+
+These are fixes and defensive improvements identified in source review and regression fixtures. This review did not establish that any live site was compromised.
+
+## Reliability and privacy fixes
+
+- **Refresh really refreshes.** Manual refresh clears both the legacy per-site WordPress feed cache and the global cache used by newer WordPress versions, as well as the plugin's normalized cache. Forced retrieval bypasses the parser cache. A new regression confirms that a subsequent embed with another episode limit cannot bring the old feed back.
+- **Duplicate players keep the latest position.** When another embed takes over playback, the active embed saves its current position before the new player looks up resume data. This fixes resuming from an older checkpoint.
+- **Clear-progress feedback is accurate.** If browser storage blocks deletion, the player reports failure and directs the listener to browser-data controls. It no longer claims that the stored data was cleared. Pending restores and stale writes remain suppressed for the current page session.
+- **Oversized local data is ignored.** Stored progress input larger than 65,536 characters is rejected before JSON parsing, allowing playback to continue. Existing limits of 100 saved positions and 30-day record age remain.
+- **Chapter fallback counts bytes.** Browsers without response streaming now check UTF-8 byte size before parsing chapter JSON. Multibyte text can no longer bypass the existing 1 MiB limit through a character-count check. This fallback checks after receiving the text; streaming-capable browsers stop oversized downloads while reading.
+- **Long minute durations work.** Valid durations such as `125:07` display as `2:05:07`; invalid seconds and malformed values remain rejected.
+- **Storage wording matches behavior.** Block-editor help explains that old positions are ignored after 30 days and removed on a later successful save or clear, rather than implying timed background deletion.
+
+## Compatibility and visible changes
+
+- Version is **1.6.1** in the plugin header, asset version constant, block metadata and readme stable tag.
+- `Tested up to: 7.1`, `Requires at least: 6.3` and `Requires PHP: 7.4` are retained. Integration checks in this pass used WordPress **7.1.4** and PHP **8.3.33**.
+- Settings, the `[brainstorm_cafe_podcast_player]` shortcode, the existing block identifier, theme/layout choices and CSS customization API are retained. Resume remains off by default; an existing explicit choice is preserved.
+- Feeds must be direct public RSS/Atom URLs within the documented limits. Publisher-specific classes, inline styles and embedded widgets in descriptions no longer render. Site owners can continue styling the plugin's own selectors through their theme or custom CSS.
+- Contributor remains `bobdylansdead`; contact remains `matt@brainstormcafe.com`. The Plugin URI and Author URI remain distinct.
+- The plugin remains free forever and GPLv2-or-later. No accounts, subscriptions, analytics or runtime dependencies were added.
+
+## Validation completed
+
+| Check | Result |
+|---|---|
+| PHP parsing | All 8 PHP files pass on PHP 7.4.33 and 8.3.33 |
+| JavaScript, CSS, block JSON | Syntax/parsing checks pass |
+| WordPress integration | 50 assertions pass: 21 existing and 29 additional security/cache checks |
+| Chromium browser tests | 30 scenarios pass: 24 existing and 6 additional security/reliability scenarios |
+| Responsive and accessibility fixtures | Six configurations, including 320px and a narrow desktop column; no horizontal overflow or automated axe violations |
+| Multisite uninstall | 205 sites visited; exactly 103 opted-in sites cleaned; blog context restored |
+| Cleanup edge cases | Both PHP runtimes preserve settings for six false cleanup values, tolerate malformed URL data, and restrict cache deletion |
+| Plugin Check 2.1.0 PHP rules | Both official PHP ruleset scans report 0 errors and 0 warnings |
+| Additional WordPress static checks | Escaping, translation-domain and configured unique-prefix scans report 0 errors and 0 warnings |
+| Release archive | Clean ZIP, one plugin root, source-byte comparison, metadata, contact, prefix and integrity checks |
+
+The static scans are not the full Plugin Check dashboard/runtime suite or a WordPress.org approval. The automated accessibility scan is not an accessibility certification. Real-feed, active-theme, hosting and Safari/Firefox checks remain part of staging validation; browser scenarios here ran in Chromium. The minimum WordPress version was not separately exercised in this pass. No WordPress.org commit or production deployment was performed.
+
+## Updating
+
+On a staging site, upload `brainstorm-cafe-podcast-player.zip` through **Plugins → Add New → Upload Plugin**, then choose **Replace current with uploaded**. Existing settings and embeds are retained; uninstalling first is unnecessary. Exercise the real feed, refresh, chapters and optional resume, then run the full Plugin Check suite before publishing. Clear site/CDN caches if old assets remain visible.
+
+The accompanying `brainstorm-cafe-podcast-player-1.6.1-wordpress-org-update.md` provides publication steps. The separate review-files ZIP contains test sources and results; it is not an installable plugin and should not be uploaded to WordPress.org.
+
+---
+
+# Previous release: 1.6.0
+
+The following is the historical 1.6.0 report; its validation environment and limitations apply to that release. See the current results above for 1.6.1.
+
 # Brainstorm Cafe Podcast Player 1.6.0
 
 Release prepared: 21 September 2026  

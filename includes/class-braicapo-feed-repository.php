@@ -28,7 +28,10 @@ final class Feed_Repository {
 	const PODCAST_NS_LEGACY = 'https://github.com/Podcastindex-org/podcast-namespace/blob/main/docs/1.0.md';
 
 	/** Normalized cache schema, bumped when episode fields change. */
-	const CACHE_SCHEMA = 3;
+	const CACHE_SCHEMA = 5;
+
+	/** Maximum downloaded feed body (10 MiB). */
+	const MAX_FEED_BYTES = 10485760;
 
 	/** Parsed feed cache lifetime. */
 	const CACHE_TTL = HOUR_IN_SECONDS;
@@ -38,12 +41,12 @@ final class Feed_Repository {
 	 *
 	 * @param string $url   Feed URL.
 	 * @param int    $limit Maximum episodes to return.
-	 * @param bool   $force Skip the parsed feed cache.
+	 * @param bool   $force Clear stored feed data and bypass the parser cache.
 	 * @return array|\WP_Error
 	 */
 	public function get( $url, $limit = 100, $force = false ) {
-		$url   = esc_url_raw( $url, array( 'http', 'https' ) );
-		$limit = max( 1, min( 200, absint( $limit ) ) );
+		$url   = $this->safe_url( $url );
+		$limit = max( 1, min( 200, is_scalar( $limit ) ? absint( $limit ) : 100 ) );
 
 		if ( ! $url || ! wp_http_validate_url( $url ) ) {
 			return new \WP_Error(
@@ -52,25 +55,68 @@ final class Feed_Repository {
 			);
 		}
 
+		if ( $force ) {
+			self::clear_cache( $url );
+		}
+
 		$cache_key = self::cache_key( $url, $limit );
 		if ( ! $force ) {
 			$cached = get_transient( $cache_key );
-			if ( is_array( $cached ) ) {
-				if ( isset( $cached['__braicapo_error'] ) ) {
-					return new \WP_Error( 'braicapo_feed_unavailable', (string) $cached['__braicapo_error'] );
-				}
+			if ( is_array( $cached ) && isset( $cached['__braicapo_error'] ) && is_string( $cached['__braicapo_error'] ) ) {
+				return new \WP_Error( 'braicapo_feed_unavailable', $cached['__braicapo_error'] );
+			}
+			if ( $this->valid_cached_feed( $cached, $url, $limit ) ) {
 				return $cached;
+			}
+			if ( false !== $cached ) {
+				delete_transient( $cache_key );
 			}
 		}
 
 		require_once ABSPATH . WPINC . '/feed.php';
 
-		$cache_lifetime = static function () {
-			return HOUR_IN_SECONDS;
+		// Scope temporary hooks to this feed and always remove them after fetching.
+		$cache_lifetime = static function ( $lifetime, $name ) use ( $url ) {
+			return $name === $url || $name === md5( $url ) ? self::CACHE_TTL : $lifetime;
 		};
-		add_filter( 'wp_feed_cache_transient_lifetime', $cache_lifetime );
-		$feed = fetch_feed( $url );
-		remove_filter( 'wp_feed_cache_transient_lifetime', $cache_lifetime );
+		$feed_options = static function ( $feed, $requested_url ) use ( $url, $force ) {
+			if ( $requested_url === $url ) {
+				$feed->set_timeout( 10 );
+				if ( $force ) {
+					$feed->enable_cache( false );
+				}
+				$feed->set_autodiscovery_level( 0 );
+			}
+		};
+		$request_limits = static function ( $args, $requested_url ) use ( $url ) {
+			if ( $requested_url === $url ) {
+				$args['timeout'] = min( 10, max( 1, (float) $args['timeout'] ) );
+				$args['redirection'] = min( 3, max( 0, (int) $args['redirection'] ) );
+				$existing_limit = isset( $args['limit_response_size'] ) ? (int) $args['limit_response_size'] : 0;
+				$args['limit_response_size'] = $existing_limit > 0 ? min( $existing_limit, self::MAX_FEED_BYTES + 1 ) : self::MAX_FEED_BYTES + 1;
+				$args['reject_unsafe_urls'] = true;
+				$args['sslverify'] = true;
+			}
+			return $args;
+		};
+		$response_limits = static function ( $response, $args, $requested_url ) use ( $url ) {
+			if ( $requested_url === $url && strlen( wp_remote_retrieve_body( $response ) ) > self::MAX_FEED_BYTES ) {
+				return new \WP_Error( 'braicapo_feed_too_large', __( 'The podcast feed exceeds the 10 MiB size limit.', 'brainstorm-cafe-podcast-player' ) );
+			}
+			return $response;
+		};
+		add_filter( 'wp_feed_cache_transient_lifetime', $cache_lifetime, 10, 2 );
+		add_action( 'wp_feed_options', $feed_options, 10, 2 );
+		add_filter( 'http_request_args', $request_limits, 100, 2 );
+		add_filter( 'http_response', $response_limits, 10, 3 );
+		try {
+			$feed = fetch_feed( $url );
+		} finally {
+			remove_filter( 'wp_feed_cache_transient_lifetime', $cache_lifetime );
+			remove_action( 'wp_feed_options', $feed_options );
+			remove_filter( 'http_request_args', $request_limits, 100 );
+			remove_filter( 'http_response', $response_limits );
+		}
 		if ( is_wp_error( $feed ) ) {
 			$message = sprintf(
 				/* translators: %s: feed parser error. */
@@ -109,7 +155,7 @@ final class Feed_Repository {
 		$data = array(
 			'feed_url'    => $url,
 			'title'       => $title ? $title : __( 'Podcast', 'brainstorm-cafe-podcast-player' ),
-			'description' => $this->safe_html( $feed->get_description() ),
+			'description' => self::sanitize_description( $feed->get_description() ),
 			'link'        => $this->safe_url( $feed->get_link() ),
 			'image'       => $podcast_image,
 			'author'      => $author,
@@ -124,13 +170,56 @@ final class Feed_Repository {
 	}
 
 	/**
+	 * Reject incomplete or malformed cached data before it reaches the renderer.
+	 *
+	 * @param mixed  $data  Cached value.
+	 * @param string $url   Expected feed URL.
+	 * @param int    $limit Maximum episodes.
+	 * @return bool
+	 */
+	private function valid_cached_feed( $data, $url, $limit ) {
+		if ( ! is_array( $data ) || ! isset( $data['feed_url'], $data['episodes'], $data['fetched_at'] ) || $data['feed_url'] !== $url || ! is_array( $data['episodes'] ) || count( $data['episodes'] ) > $limit || ! is_int( $data['fetched_at'] ) ) {
+			return false;
+		}
+		foreach ( array( 'title', 'description', 'link', 'image', 'author' ) as $key ) {
+			if ( ! isset( $data[ $key ] ) || ! is_string( $data[ $key ] ) ) {
+				return false;
+			}
+		}
+		foreach ( $data['episodes'] as $episode ) {
+			if ( ! is_array( $episode ) || ! isset( $episode['timestamp'], $episode['explicit'], $episode['transcripts'], $episode['chapters'] ) || ! is_int( $episode['timestamp'] ) || ! is_bool( $episode['explicit'] ) || ! is_array( $episode['transcripts'] ) || ! is_array( $episode['chapters'] ) ) {
+				return false;
+			}
+			foreach ( array( 'id', 'title', 'description', 'link', 'image', 'audio_url', 'audio_type', 'duration', 'season', 'episode', 'episode_type', 'author' ) as $key ) {
+				if ( ! isset( $episode[ $key ] ) || ! is_string( $episode[ $key ] ) ) {
+					return false;
+				}
+			}
+			if ( count( $episode['transcripts'] ) > 8 ) {
+				return false;
+			}
+			foreach ( $episode['transcripts'] as $transcript ) {
+				foreach ( array( 'url', 'type', 'language', 'rel' ) as $key ) {
+					if ( ! is_array( $transcript ) || ! isset( $transcript[ $key ] ) || ! is_string( $transcript[ $key ] ) ) {
+						return false;
+					}
+				}
+			}
+			if ( $episode['chapters'] && ( ! isset( $episode['chapters']['url'], $episode['chapters']['type'] ) || ! is_string( $episode['chapters']['url'] ) || ! is_string( $episode['chapters']['type'] ) ) ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
+	/**
 	 * Delete both plugin and WordPress feed caches for a URL.
 	 *
 	 * @param string $url Feed URL.
 	 * @return void
 	 */
 	public static function clear_cache( $url ) {
-		$url = esc_url_raw( $url, array( 'http', 'https' ) );
+		$url = is_scalar( $url ) ? esc_url_raw( (string) $url, array( 'http', 'https' ) ) : '';
 		if ( ! $url ) {
 			return;
 		}
@@ -139,12 +228,17 @@ final class Feed_Repository {
 		$cache_keys   = get_transient( $registry_key );
 		if ( is_array( $cache_keys ) ) {
 			foreach ( $cache_keys as $cache_key ) {
-				delete_transient( $cache_key );
+				if ( is_string( $cache_key ) && preg_match( '/^braicapo_feed_[a-f0-9]{32}$/D', $cache_key ) ) {
+					delete_transient( $cache_key );
+				}
 			}
 		}
 		delete_transient( $registry_key );
 
 		$wordpress_key = md5( $url );
+		// WordPress 6.9 moved parsed feeds to the global site-transient cache.
+		delete_site_transient( 'feed_' . $wordpress_key );
+		delete_site_transient( 'feed_mod_' . $wordpress_key );
 		delete_transient( 'feed_' . $wordpress_key );
 		delete_transient( 'feed_mod_' . $wordpress_key );
 	}
@@ -180,9 +274,9 @@ final class Feed_Repository {
 	private static function remember_cache_key( $url, $cache_key ) {
 		$registry_key = self::registry_key( $url );
 		$cache_keys   = get_transient( $registry_key );
-		$cache_keys   = is_array( $cache_keys ) ? $cache_keys : array();
+		$cache_keys   = is_array( $cache_keys ) ? array_filter( $cache_keys, static function ( $key ) { return is_string( $key ) && preg_match( '/^braicapo_feed_[a-f0-9]{32}$/D', $key ); } ) : array();
 		$cache_keys[] = $cache_key;
-		$cache_keys   = array_values( array_unique( $cache_keys ) );
+		$cache_keys   = array_slice( array_values( array_unique( $cache_keys ) ), -200 );
 
 		set_transient( $registry_key, $cache_keys, 2 * DAY_IN_SECONDS );
 	}
@@ -224,7 +318,7 @@ final class Feed_Repository {
 		return array(
 			'id'          => substr( md5( $item->get_id() . '|' . $title . '|' . $audio['url'] ), 0, 12 ),
 			'title'       => $title ? $title : __( 'Untitled episode', 'brainstorm-cafe-podcast-player' ),
-			'description' => $this->safe_html( $description ),
+			'description' => self::sanitize_description( $description ),
 			'link'        => $this->safe_url( $item->get_link() ),
 			'image'       => $this->get_item_image( $item, $podcast_image ),
 			'audio_url'   => $audio['url'],
@@ -507,7 +601,7 @@ final class Feed_Repository {
 		$value = trim( (string) $duration );
 		if ( preg_match( '/^\d+(?:\.\d+)?$/D', $value ) ) {
 			$seconds = (float) $value;
-		} elseif ( preg_match( '/^(?:\d+:)?\d{1,2}:[0-5]\d$/D', $value ) ) {
+		} elseif ( preg_match( '/^(?:\d+:[0-5]\d|\d+):[0-5]\d$/D', $value ) ) {
 			$parts = array_map( 'intval', explode( ':', $value ) );
 			if ( 3 === count( $parts ) && $parts[1] > 59 ) {
 				return '';
@@ -546,7 +640,15 @@ final class Feed_Repository {
 	 * @return string
 	 */
 	private function safe_url( $url ) {
-		return esc_url_raw( (string) $url, array( 'http', 'https' ) );
+		if ( ! is_scalar( $url ) ) {
+			return '';
+		}
+		$url = trim( (string) $url );
+		$parts = wp_parse_url( $url );
+		if ( ! is_array( $parts ) || empty( $parts['host'] ) || empty( $parts['scheme'] ) || ! in_array( strtolower( $parts['scheme'] ), array( 'http', 'https' ), true ) || isset( $parts['user'] ) || isset( $parts['pass'] ) ) {
+			return '';
+		}
+		return esc_url_raw( $url, array( 'http', 'https' ) );
 	}
 
 	/**
@@ -556,16 +658,29 @@ final class Feed_Repository {
 	 * @return string
 	 */
 	private function plain_text( $text ) {
-		return trim( wp_strip_all_tags( html_entity_decode( (string) $text, ENT_QUOTES, get_bloginfo( 'charset' ) ) ) );
+		return trim( wp_strip_all_tags( html_entity_decode( is_scalar( $text ) ? (string) $text : '', ENT_QUOTES, get_bloginfo( 'charset' ) ) ) );
 	}
 
 	/**
-	 * Keep safe formatting in feed descriptions.
+	 * Keep a restricted formatting allowlist in untrusted feed descriptions.
 	 *
 	 * @param mixed $html Feed HTML.
 	 * @return string
 	 */
-	private function safe_html( $html ) {
-		return wp_kses_post( (string) $html );
+	public static function sanitize_description( $html ) {
+		if ( ! is_scalar( $html ) ) {
+			return '';
+		}
+		// Balance only bounded fragments; keep unusually large notes as safe text.
+		if ( strlen( (string) $html ) > 131072 ) {
+			return esc_html( html_entity_decode( wp_strip_all_tags( (string) $html ), ENT_QUOTES, get_bloginfo( 'charset' ) ) );
+		}
+		// Feed publishers may supply formatting, never player hooks or page styles.
+		$allowed = array_fill_keys( array( 'p', 'br', 'hr', 'div', 'span', 'strong', 'b', 'em', 'i', 'u', 's', 'sub', 'sup', 'blockquote', 'q', 'cite', 'code', 'pre', 'ul', 'ol', 'li', 'dl', 'dt', 'dd', 'h2', 'h3', 'h4', 'h5', 'h6', 'table', 'thead', 'tbody', 'tfoot', 'tr', 'caption' ), array() );
+		$allowed['a'] = array( 'href' => true, 'title' => true );
+		$allowed['img'] = array( 'src' => true, 'alt' => true, 'width' => true, 'height' => true );
+		$allowed['td'] = array( 'colspan' => true, 'rowspan' => true );
+		$allowed['th'] = array( 'colspan' => true, 'rowspan' => true, 'scope' => true );
+		return force_balance_tags( wp_kses( (string) $html, $allowed, array( 'http', 'https', 'mailto' ) ) );
 	}
 }

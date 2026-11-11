@@ -8,7 +8,9 @@
 
 	function readProgress() {
 		try {
-			var data = JSON.parse( window.localStorage.getItem( progressKey ) || '{}' );
+			var raw = window.localStorage.getItem( progressKey ) || '{}';
+			if ( raw.length > 65536 ) { return {}; }
+			var data = JSON.parse( raw );
 			var clean = {};
 			if ( ! data || Array.isArray( data ) || typeof data !== 'object' ) { return clean; }
 			Object.keys( data ).sort( function ( a, b ) { return ( data[b] && data[b].updated || 0 ) - ( data[a] && data[a].updated || 0 ); } ).forEach( function ( key ) {
@@ -27,7 +29,8 @@
 			keys.slice( 100 ).forEach( function ( key ) { delete data[key]; } );
 			if ( Object.keys( data ).length ) { window.localStorage.setItem( progressKey, JSON.stringify( data ) ); }
 			else { window.localStorage.removeItem( progressKey ); }
-		} catch ( error ) { /* Playback must work when storage is blocked or full. */ }
+			return true;
+		} catch ( error ) { return false; /* Playback must work when storage is blocked or full. */ }
 	}
 
 	function normalizeSearch( value ) {
@@ -43,10 +46,11 @@
 		}
 	}
 
-	function safeHttpUrl( value ) {
+	function safeHttpUrl( value, httpsOnly ) {
 		try {
 			var url = new URL( value );
-			return 'https:' === url.protocol && ! url.username && ! url.password ? url.href : '';
+			var allowed = 'https:' === url.protocol || ( ! httpsOnly && 'http:' === url.protocol );
+			return allowed && ! url.username && ! url.password ? url.href : '';
 		} catch ( error ) {
 			return '';
 		}
@@ -66,31 +70,38 @@
 	}
 
 	function initPlayer( player ) {
-		if ( player.dataset.braicapoInitialized ) {
+		if ( player.dataset.braicapoInitialized || player.closest( '.braicapo-podcast-description, .braicapo-episode-description' ) ) {
 			return;
 		}
 
 		player.dataset.braicapoInitialized = 'true';
 		player.classList.add( 'braicapo-is-enhanced' );
 
-		var audio = player.querySelector( '[data-braicapo-audio]' );
-		var nowTitle = player.querySelector( '[data-braicapo-now-title]' );
-		var nowState = player.querySelector( '.braicapo-now-playing > span' );
-		var customControls = player.querySelector( '[data-braicapo-custom-controls]' );
-		var mainPlay = player.querySelector( '[data-braicapo-main-play]' );
-		var progress = player.querySelector( '[data-braicapo-progress]' );
-		var currentTime = player.querySelector( '[data-braicapo-current-time]' );
-		var durationTime = player.querySelector( '[data-braicapo-duration]' );
-		var muteButton = player.querySelector( '[data-braicapo-mute]' );
-		var volumeSlider = player.querySelector( '[data-braicapo-volume]' );
-		var speedControl = player.querySelector( '[data-braicapo-speed]' );
-		var playButtons = Array.prototype.slice.call( player.querySelectorAll( '[data-braicapo-play]' ) );
-		var chapterResources = Array.prototype.slice.call( player.querySelectorAll( '[data-braicapo-chapters]' ) );
+		function playerNodes( selector ) {
+			return Array.prototype.filter.call( player.querySelectorAll( selector ), function ( node ) {
+				return node.closest( '[data-braicapo-player]' ) === player && ! node.closest( '.braicapo-podcast-description, .braicapo-episode-description' );
+			} );
+		}
+		function playerNode( selector ) { return playerNodes( selector )[0] || null; }
+
+		var audio = playerNode( 'audio[data-braicapo-audio]' );
+		var nowTitle = playerNode( '[data-braicapo-now-title]' );
+		var nowState = playerNode( '.braicapo-now-playing > span' );
+		var customControls = playerNode( '[data-braicapo-custom-controls]' );
+		var mainPlay = playerNode( '[data-braicapo-main-play]' );
+		var progress = playerNode( '[data-braicapo-progress]' );
+		var currentTime = playerNode( '[data-braicapo-current-time]' );
+		var durationTime = playerNode( '[data-braicapo-duration]' );
+		var muteButton = playerNode( '[data-braicapo-mute]' );
+		var volumeSlider = playerNode( '[data-braicapo-volume]' );
+		var speedControl = playerNode( '[data-braicapo-speed]' );
+		var playButtons = Array.prototype.slice.call( playerNodes( 'button.braicapo-play-button[data-braicapo-play]' ) );
+		var chapterResources = Array.prototype.slice.call( playerNodes( 'details.braicapo-chapters-resource[data-braicapo-chapters]' ) );
 		var currentButton = null;
-		var skipButtons = Array.prototype.slice.call( player.querySelectorAll( '[data-braicapo-skip]' ) );
-		var feedback = player.querySelector( '[data-braicapo-feedback]' );
-		var playbackStatus = player.querySelector( '[data-braicapo-playback-status]' );
-		var openAudio = player.querySelector( '[data-braicapo-open-audio]' );
+		var skipButtons = Array.prototype.slice.call( playerNodes( '[data-braicapo-skip]' ) );
+		var feedback = playerNode( '[data-braicapo-feedback]' );
+		var playbackStatus = playerNode( '[data-braicapo-playback-status]' );
+		var openAudio = playerNode( '[data-braicapo-open-audio]' );
 		var resumeEnabled = player.dataset.braicapoResume === 'true';
 		var feedId = player.dataset.braicapoFeedId || '';
 		var resumeAttempted = new Set();
@@ -100,8 +111,9 @@
 		var hasPlaybackError = false;
 		var didPlay = false;
 		var progressSuppressed = false;
-		var clearProgress = player.querySelector( '[data-braicapo-clear-progress]' );
-		var resumeNote = player.querySelector( '[data-braicapo-resume-note]' );
+		var manualSeekPending = false;
+		var clearProgress = playerNode( '[data-braicapo-clear-progress]' );
+		var resumeNote = playerNode( '[data-braicapo-resume-note]' );
 		if ( resumeNote && resumeEnabled ) { resumeNote.hidden = false; }
 
 		// A narrow block column needs the same treatment as a small viewport.
@@ -180,13 +192,13 @@
 				if ( ! resumeEnabled ) { return; }
 				var data = readProgress();
 				Object.keys( data ).forEach( function ( key ) { if ( key.indexOf( feedId + ':' ) === 0 ) { delete data[key]; } } );
-				writeProgress( data );
+				var cleared = writeProgress( data );
 				// Clear pending restores in every embed of this podcast as well.
 				document.querySelectorAll( '[data-braicapo-player]' ).forEach( function ( otherPlayer ) {
 					if ( otherPlayer.dataset.braicapoFeedId === feedId ) { otherPlayer.dispatchEvent( new Event( 'braicapo:clear-progress' ) ); }
 				} );
-				var status = player.querySelector( '[data-braicapo-resume-status]' );
-				if ( status ) { status.textContent = strings.resumeCleared || 'Saved progress for this podcast was cleared.'; }
+				var status = playerNode( '[data-braicapo-resume-status]' );
+				if ( status ) { status.textContent = cleared ? ( strings.resumeCleared || 'Saved progress for this podcast was cleared.' ) : ( strings.resumeClearFailed || 'Saved progress could not be cleared. Clear this website’s browser data instead.' ); }
 			} );
 		}
 		var lastVolume = audio && audio.volume ? audio.volume : 1;
@@ -273,13 +285,22 @@
 		}
 
 		function playAudio() {
-			if ( ! audio || ! currentButton ) { return; }
+			if ( ! audio || ! currentButton || ! safeHttpUrl( currentButton.dataset.audioUrl, false ) ) { return; }
+			// Save the active embed before a duplicate takes over its saved position.
+			document.querySelectorAll( '[data-braicapo-player]' ).forEach( function ( otherPlayer ) {
+				var otherAudio = otherPlayer.querySelector( 'audio[data-braicapo-audio]' );
+				if ( otherPlayer !== player && otherAudio && ! otherAudio.paused ) {
+					otherPlayer.dispatchEvent( new Event( 'braicapo:save-progress' ) );
+					otherAudio.pause();
+				}
+			} );
 			clearPlaybackError();
 			var attempt = ++playAttempt;
 			var button = currentButton;
 			if ( audio.error ) { audio.load(); }
 			if ( audio.ended ) { seekTo( 0 ); }
-			if ( resumeEnabled && ! resumeAttempted.has( episodeKey() ) ) {
+			var previousOwner = progressOwners.get( episodeKey() );
+			if ( resumeEnabled && ! progressSuppressed && ! manualSeekPending && ( ! resumeAttempted.has( episodeKey() ) || ( previousOwner && previousOwner !== player ) ) ) {
 				resumeAttempted.add( episodeKey() );
 				var entry = readProgress()[episodeKey()];
 				if ( entry && ! pendingSeek ) { pendingSeek = { time: entry.time, button: currentButton, resume: true }; }
@@ -296,11 +317,13 @@
 
 		function activateEpisode( button ) {
 			if ( ! audio || ! button || ! button.dataset.audioUrl ) { return false; }
-			var source = button.dataset.audioUrl;
+			var source = safeHttpUrl( button.dataset.audioUrl, false );
+			if ( ! source ) { return false; }
 			var changedEpisode = button !== currentButton;
 			if ( changedEpisode ) {
 				saveProgress();
 				pendingSeek = null;
+				manualSeekPending = false;
 				++playAttempt;
 				didPlay = false;
 			}
@@ -346,7 +369,7 @@
 			}
 
 			loadButton.addEventListener( 'click', function () {
-				var chaptersUrl = safeHttpUrl( resource.dataset.chaptersUrl || '' );
+				var chaptersUrl = safeHttpUrl( resource.dataset.chaptersUrl || '', true );
 				if ( ! chaptersUrl || 'function' !== typeof window.fetch ) {
 					status.textContent = strings.chaptersError || 'Chapters could not be loaded. You can still open the chapter file.';
 					return;
@@ -369,7 +392,7 @@
 					referrerPolicy: 'no-referrer',
 					signal: controller ? controller.signal : undefined
 				} ).then( function ( response ) {
-					if ( ! response.ok ) {
+					if ( ! response.ok || ( response.url && ! safeHttpUrl( response.url, true ) ) ) {
 						throw new Error( 'Chapter request failed.' );
 					}
 					var maxBytes = 1024 * 1024;
@@ -391,7 +414,7 @@
 						return readChunk();
 					}
 					return response.text().then( function ( text ) {
-						if ( text.length > maxBytes ) { throw new Error( 'Chapter file is too large.' ); }
+						if ( new Blob( [ text ] ).size > maxBytes ) { throw new Error( 'Chapter file is too large.' ); }
 						return JSON.parse( text );
 					} );
 				} );
@@ -431,6 +454,7 @@
 							}
 
 							pendingSeek = { time: startTime, button: episodeButton, resume: false };
+							manualSeekPending = audio.paused;
 							resumeAttempted.add( episodeKey() );
 							applyPendingSeek();
 							// Start from the user gesture, even while metadata is loading.
@@ -472,7 +496,7 @@
 		skipButtons.forEach( function ( button ) {
 			button.addEventListener( 'click', function () {
 				pendingSeek = null;
-				if ( audio ) { seekTo( audio.currentTime + Number( button.dataset.braicapoSkip ) ); saveProgress(); }
+				if ( audio && seekTo( audio.currentTime + Number( button.dataset.braicapoSkip ) ) ) { manualSeekPending = audio.paused; resumeAttempted.add( episodeKey() ); saveProgress(); }
 			} );
 		} );
 
@@ -480,7 +504,7 @@
 			progress.addEventListener( 'input', function () {
 				if ( audio && Number.isFinite( audio.duration ) ) {
 					pendingSeek = null;
-					seekTo( parseFloat( progress.value ) || 0 );
+					if ( seekTo( parseFloat( progress.value ) || 0 ) ) { manualSeekPending = audio.paused; resumeAttempted.add( episodeKey() ); }
 					saveProgress();
 				}
 			} );
@@ -530,6 +554,7 @@
 		if ( audio ) {
 			audio.addEventListener( 'play', function () {
 				didPlay = true;
+				manualSeekPending = false;
 				progressSuppressed = false;
 				if ( resumeEnabled ) { progressOwners.set( episodeKey(), player ); }
 				clearPlaybackError();
@@ -538,7 +563,7 @@
 				document.querySelectorAll( '[data-braicapo-player]' ).forEach( function ( otherPlayer ) {
 					if ( otherPlayer !== player ) { otherPlayer.classList.remove( 'braicapo-player-has-played' ); }
 				} );
-				document.querySelectorAll( '[data-braicapo-audio]' ).forEach( function ( otherAudio ) {
+				document.querySelectorAll( 'audio[data-braicapo-audio]' ).forEach( function ( otherAudio ) {
 					if ( otherAudio !== audio && ! otherAudio.paused ) {
 						otherAudio.pause();
 					}
@@ -566,7 +591,7 @@
 		updateProgress();
 		updateVolume();
 
-		var dismissSticky = player.querySelector( '[data-braicapo-dismiss-sticky]' );
+		var dismissSticky = playerNode( '[data-braicapo-dismiss-sticky]' );
 		if ( dismissSticky ) {
 			dismissSticky.addEventListener( 'click', function () {
 				player.classList.add( 'braicapo-sticky-dismissed' );
@@ -575,14 +600,14 @@
 			} );
 		}
 
-		var episodes = Array.prototype.slice.call( player.querySelectorAll( '[data-braicapo-episode]' ) );
-		var search = player.querySelector( 'input[data-braicapo-search]' );
-		var season = player.querySelector( 'select[data-braicapo-season]' );
-		var loadMore = player.querySelector( '[data-braicapo-load-more]' );
-		var noResults = player.querySelector( '[data-braicapo-no-results]' );
+		var episodes = Array.prototype.slice.call( playerNodes( 'article.braicapo-episode[data-braicapo-episode]' ) );
+		var search = playerNode( 'input[data-braicapo-search]' );
+		var season = playerNode( 'select[data-braicapo-season]' );
+		var loadMore = playerNode( '[data-braicapo-load-more]' );
+		var noResults = playerNode( '[data-braicapo-no-results]' );
 		var perPage = Math.max( 1, Math.min( 50, parseInt( player.dataset.perPage || '20', 10 ) || 20 ) );
 		var visibleLimit = perPage;
-		var resultsCount = player.querySelector( '[data-braicapo-results-count]' );
+		var resultsCount = playerNode( '[data-braicapo-results-count]' );
 		var searchText = episodes.map( function ( episode ) { return normalizeSearch( episode.dataset.braicapoSearch || '' ); } );
 
 		function applyFilters( resetLimit ) {
