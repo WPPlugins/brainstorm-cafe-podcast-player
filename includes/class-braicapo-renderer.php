@@ -59,6 +59,8 @@ final class Renderer {
 		if ( $preview ) {
 			$config['sticky_player'] = false;
 			$config['remember_progress'] = false;
+			$config['show_sharing'] = false;
+			$config['media_controls'] = false;
 		}
 
 		if ( ! $config['rss_url'] ) {
@@ -68,11 +70,7 @@ final class Renderer {
 			);
 		}
 
-		if ( ! wp_http_validate_url( $config['rss_url'] ) ) {
-			return $this->render_notice( __( 'This player has an invalid podcast feed URL.', 'brainstorm-cafe-podcast-player' ), 'error' );
-		}
-
-		$feed = $this->feeds->get( $config['rss_url'], $config['max_episodes'] );
+		$feed = $this->feeds->get( $config['rss_url'], 'library' === $config['display'] ? $config['max_episodes'] : 200 );
 		if ( is_wp_error( $feed ) ) {
 			$message = __( 'The podcast is temporarily unavailable. Please try again later.', 'brainstorm-cafe-podcast-player' );
 			if ( $preview || current_user_can( 'manage_options' ) ) {
@@ -87,12 +85,26 @@ final class Renderer {
 		++self::$instance;
 		$instance_id = 'braicapo-player-' . self::$instance;
 		$episodes    = isset( $feed['episodes'] ) && is_array( $feed['episodes'] ) ? $feed['episodes'] : array();
+		if ( 'single' === $config['display'] ) {
+			$episodes = array_slice( array_values( array_filter( $episodes, static function ( $episode ) use ( $config ) { return $episode['share_id'] === $config['episode'] || $episode['id'] === $config['episode']; } ) ), 0, 1 );
+			if ( ! $episodes ) {
+				return $this->render_notice( __( 'The selected episode is no longer available in this feed. Choose another episode in the player builder.', 'brainstorm-cafe-podcast-player' ), 'empty' );
+			}
+		} elseif ( 'latest' === $config['display'] ) {
+			$latest = $this->first_playable_episode( $episodes );
+			$episodes = $latest ? array( $latest ) : array_slice( $episodes, 0, 1 );
+		}
+		if ( 'library' !== $config['display'] ) {
+			$config['show_search'] = false;
+			$config['show_season_filter'] = false;
+		}
 		$first_audio = $this->first_playable_episode( $episodes );
 		$seasons     = $this->get_seasons( $episodes );
 		$classes     = array(
 			'braicapo-player',
 			'braicapo-theme-' . $config['theme'],
 			'braicapo-layout-' . $config['layout'],
+			'braicapo-display-' . $config['display'],
 		);
 		if ( $config['sticky_player'] ) {
 			$classes[] = 'braicapo-is-sticky';
@@ -110,6 +122,11 @@ final class Renderer {
 			id="<?php echo esc_attr( $instance_id ); ?>"
 			class="<?php echo esc_attr( implode( ' ', $classes ) ); ?>"
 			data-braicapo-player
+			style="<?php echo esc_attr( self::color_styles( $config ) ); ?>"
+			data-braicapo-display="<?php echo esc_attr( $config['display'] ); ?>"
+			data-braicapo-media-controls="<?php echo $config['media_controls'] ? 'true' : 'false'; ?>"
+			data-braicapo-podcast-title="<?php echo esc_attr( $feed['title'] ); ?>"
+			data-braicapo-podcast-image="<?php echo esc_url( $feed['image'] ); ?>"
 			data-braicapo-resume="<?php echo $config['remember_progress'] ? 'true' : 'false'; ?>"
 			data-braicapo-feed-id="<?php echo esc_attr( md5( $config['rss_url'] ) ); ?>"
 			data-per-page="<?php echo esc_attr( $config['episodes_per_page'] ); ?>"
@@ -118,6 +135,8 @@ final class Renderer {
 			<?php $this->render_podcast_header( $feed, $config ); ?>
 			<?php $this->render_subscribe_links( $feed, $config ); ?>
 			<?php $this->render_shared_player( $first_audio, $config ); ?>
+			<p class="braicapo-link-status" data-braicapo-link-status role="status" hidden></p>
+			<?php if ( $config['show_sharing'] ) { $this->render_share_panel( $instance_id ); } ?>
 			<?php if ( $config['remember_progress'] ) : ?>
 				<p class="braicapo-resume-note" data-braicapo-resume-note hidden><span data-braicapo-resume-status role="status"><?php esc_html_e( 'Progress is saved on this browser when storage is available.', 'brainstorm-cafe-podcast-player' ); ?></span> <button type="button" class="braicapo-clear-progress" data-braicapo-clear-progress><?php esc_html_e( 'Clear saved progress', 'brainstorm-cafe-podcast-player' ); ?></button></p>
 			<?php endif; ?>
@@ -144,6 +163,74 @@ final class Renderer {
 	}
 
 	/**
+	 * Render the reusable, non-modal sharing panel.
+	 *
+	 * @param string $id Player instance ID.
+	 * @return void
+	 */
+	private function render_share_panel( $id ) {
+		?>
+		<section class="braicapo-share-panel" data-braicapo-share-panel aria-label="<?php esc_attr_e( 'Share episode', 'brainstorm-cafe-podcast-player' ); ?>" hidden>
+			<strong data-braicapo-share-title></strong>
+			<label for="<?php echo esc_attr( $id . '-share-url' ); ?>"><?php esc_html_e( 'Episode link', 'brainstorm-cafe-podcast-player' ); ?></label>
+			<input id="<?php echo esc_attr( $id . '-share-url' ); ?>" data-braicapo-share-url type="text" readonly>
+			<label><input type="checkbox" data-braicapo-share-time> <?php esc_html_e( 'Start at selected time', 'brainstorm-cafe-podcast-player' ); ?> <span data-braicapo-share-time-label></span></label>
+			<div class="braicapo-share-actions">
+				<button type="button" data-braicapo-copy-link><?php esc_html_e( 'Copy link', 'brainstorm-cafe-podcast-player' ); ?></button>
+				<button type="button" data-braicapo-native-share hidden><?php esc_html_e( 'Share with another app', 'brainstorm-cafe-podcast-player' ); ?></button>
+				<button type="button" data-braicapo-close-share><?php esc_html_e( 'Close', 'brainstorm-cafe-podcast-player' ); ?></button>
+			</div>
+			<p data-braicapo-share-status role="status"></p>
+		</section>
+		<?php
+	}
+
+	/**
+	 * Build a bounded color palette from validated hexadecimal overrides.
+	 * Text and accent contrast are derived from the selected background.
+	 *
+	 * @param array $config Effective settings.
+	 * @return string
+	 */
+	public static function color_styles( $config ) {
+		if ( empty( $config['accent'] ) && empty( $config['background'] ) ) { return ''; }
+		$dark = 'dark' === $config['theme'];
+		$background = $config['background'] ?: ( $dark ? '#17151f' : '#ffffff' );
+		$accent = $config['accent'] ?: ( $dark ? '#a78bfa' : '#6d3df5' );
+		$rgb = static function ( $hex ) {
+			$hex = ltrim( $hex, '#' );
+			if ( 3 === strlen( $hex ) ) { $hex = $hex[0] . $hex[0] . $hex[1] . $hex[1] . $hex[2] . $hex[2]; }
+			return array( hexdec( substr( $hex, 0, 2 ) ), hexdec( substr( $hex, 2, 2 ) ), hexdec( substr( $hex, 4, 2 ) ) );
+		};
+		$mix = static function ( $first, $second, $amount ) use ( $rgb ) {
+			$a = $rgb( $first ); $b = $rgb( $second );
+			return sprintf( '#%02x%02x%02x', (int) round( $a[0] + ( $b[0] - $a[0] ) * $amount ), (int) round( $a[1] + ( $b[1] - $a[1] ) * $amount ), (int) round( $a[2] + ( $b[2] - $a[2] ) * $amount ) );
+		};
+		$luma = static function ( $hex ) use ( $rgb ) {
+			$c = array_map( static function ( $value ) { $value /= 255; return $value <= 0.04045 ? $value / 12.92 : pow( ( $value + 0.055 ) / 1.055, 2.4 ); }, $rgb( $hex ) );
+			return 0.2126 * $c[0] + 0.7152 * $c[1] + 0.0722 * $c[2];
+		};
+		$ratio = static function ( $a, $b ) use ( $luma ) { $x = $luma( $a ); $y = $luma( $b ); return ( max( $x, $y ) + 0.05 ) / ( min( $x, $y ) + 0.05 ); };
+		$text = $ratio( $background, '#000000' ) >= $ratio( $background, '#ffffff' ) ? '#000000' : '#ffffff';
+		$surface = $mix( $background, $text, 0.04 );
+		$strong = $mix( $background, $text, 0.08 );
+		// Near mid-grey, tinting toward the foreground can make text unreadable.
+		// Reverse only the unsafe tints so familiar light/dark palettes stay intact.
+		$away = '#000000' === $text ? '#ffffff' : '#000000';
+		if ( $ratio( $text, $surface ) < 4.5 ) { $surface = $mix( $background, $away, 0.04 ); }
+		if ( $ratio( $text, $strong ) < 4.5 ) { $strong = $mix( $background, $away, 0.08 ); }
+		$base_accent = $accent;
+		for ( $step = 0; $step <= 20 && min( $ratio( $accent, $background ), $ratio( $accent, $surface ), $ratio( $accent, $strong ) ) < 4.5; ++$step ) { $accent = $mix( $base_accent, $text, $step / 20 ); }
+		$contrast = $ratio( $accent, '#000000' ) >= $ratio( $accent, '#ffffff' ) ? '#000000' : '#ffffff';
+		$border = $mix( $background, $text, 0.3 );
+		for ( $step = 7; $step <= 20 && min( $ratio( $border, $background ), $ratio( $border, $surface ), $ratio( $border, $strong ) ) < 3; ++$step ) { $border = $mix( $background, $text, $step / 20 ); }
+		$values = array( 'accent' => $accent, 'accent-hover' => $accent, 'accent-contrast' => $contrast, 'bg' => $background, 'surface' => $surface, 'surface-strong' => $strong, 'text' => $text, 'muted' => $text, 'border' => $border, 'sticky-bg' => $background, 'sticky-surface' => $surface, 'sticky-border' => $border, 'field-bg' => $surface, 'field-text' => $text, 'field-placeholder' => $text, 'field-border' => $border );
+		$css = '';
+		foreach ( $values as $key => $value ) { $css .= '--braicapo-' . $key . ':' . $value . ';'; }
+		return $css;
+	}
+
+	/**
 	 * Merge global settings with shortcode or block overrides.
 	 *
 	 * @param array $overrides Raw overrides.
@@ -152,6 +239,11 @@ final class Renderer {
 	private function effective_config( $overrides ) {
 		$overrides = array_filter( $overrides, 'is_scalar' );
 		$config = $this->settings->get_all();
+		$config['display'] = isset( $overrides['display'] ) && in_array( $overrides['display'], array( 'library', 'latest', 'single' ), true ) ? $overrides['display'] : 'library';
+		$config['episode'] = isset( $overrides['episode'] ) && preg_match( '/^[a-f0-9]{12}$/D', (string) $overrides['episode'] ) ? (string) $overrides['episode'] : '';
+		foreach ( array( 'accent', 'background' ) as $color ) {
+			$config[ $color ] = isset( $overrides[ $color ] ) ? ( sanitize_hex_color( (string) $overrides[ $color ] ) ?: '' ) : '';
+		}
 
 		if ( ! empty( $overrides['feed'] ) ) {
 			$feed_url = esc_url_raw( $overrides['feed'], array( 'http', 'https' ) );
@@ -181,6 +273,8 @@ final class Renderer {
 			'transparent'          => 'transparent_background',
 			'sticky'               => 'sticky_player',
 			'resume'               => 'remember_progress',
+			'sharing'              => 'show_sharing',
+			'media_controls'       => 'media_controls',
 			'search'               => 'show_search',
 			'season_filter'        => 'show_season_filter',
 			'podcast_image'        => 'show_podcast_image',
@@ -462,8 +556,10 @@ final class Renderer {
 							class="braicapo-play-button"
 							data-braicapo-play
 							data-braicapo-episode-id="<?php echo esc_attr( $episode['id'] ); ?>"
+							data-braicapo-share-id="<?php echo esc_attr( $episode['share_id'] ); ?>"
 							data-audio-url="<?php echo esc_url( $episode['audio_url'] ); ?>"
 							data-episode-title="<?php echo esc_attr( $episode['title'] ); ?>"
+							data-braicapo-episode-image="<?php echo esc_url( $episode['image'] ); ?>"
 							aria-pressed="false"
 						>
 							<span class="braicapo-play-icon" aria-hidden="true">
@@ -477,6 +573,9 @@ final class Renderer {
 						<span class="braicapo-no-audio"><?php esc_html_e( 'Audio unavailable', 'brainstorm-cafe-podcast-player' ); ?></span>
 					<?php endif; ?>
 
+					<?php if ( $config['show_sharing'] && $episode['audio_url'] ) : ?>
+						<button type="button" class="braicapo-share-button" data-braicapo-share="<?php echo esc_attr( $episode['share_id'] ); ?>" hidden><?php esc_html_e( 'Share', 'brainstorm-cafe-podcast-player' ); ?><span class="screen-reader-text">: <?php echo esc_html( $episode['title'] ); ?></span></button>
+					<?php endif; ?>
 					<?php if ( $config['show_episode_links'] && $episode['link'] ) : ?>
 						<a class="braicapo-episode-link" href="<?php echo esc_url( $episode['link'] ); ?>" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Episode page ↗', 'brainstorm-cafe-podcast-player' ); ?><span class="screen-reader-text"> <?php esc_html_e( '(opens in a new tab)', 'brainstorm-cafe-podcast-player' ); ?></span></a>
 					<?php endif; ?>

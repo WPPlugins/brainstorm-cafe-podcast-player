@@ -3,7 +3,7 @@
  * Plugin Name:       Brainstorm Cafe Podcast Player
  * Plugin URI:        https://brainstormcafe.com/podcast-plugin/
  * Description:       A customizable RSS podcast player—free forever, with no paywalls, subscriptions, license keys, or required accounts.
- * Version:           1.6.2
+ * Version:           1.7.1
  * Requires at least: 6.3
  * Requires PHP:      7.4
  * Author:            Brainstorm Cafe — Matt Lawhead
@@ -36,7 +36,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'BRAINSTORM_CAFE_PODCAST_PLAYER_VERSION', '1.6.2' );
+define( 'BRAINSTORM_CAFE_PODCAST_PLAYER_VERSION', '1.7.1' );
 define( 'BRAINSTORM_CAFE_PODCAST_PLAYER_FILE', __FILE__ );
 define( 'BRAINSTORM_CAFE_PODCAST_PLAYER_PATH', plugin_dir_path( __FILE__ ) );
 define( 'BRAINSTORM_CAFE_PODCAST_PLAYER_URL', plugin_dir_url( __FILE__ ) );
@@ -44,6 +44,7 @@ define( 'BRAINSTORM_CAFE_PODCAST_PLAYER_URL', plugin_dir_url( __FILE__ ) );
 require_once BRAINSTORM_CAFE_PODCAST_PLAYER_PATH . 'includes/class-braicapo-feed-repository.php';
 require_once BRAINSTORM_CAFE_PODCAST_PLAYER_PATH . 'includes/class-braicapo-settings.php';
 require_once BRAINSTORM_CAFE_PODCAST_PLAYER_PATH . 'includes/class-braicapo-renderer.php';
+require_once BRAINSTORM_CAFE_PODCAST_PLAYER_PATH . 'includes/class-braicapo-builder.php';
 require_once BRAINSTORM_CAFE_PODCAST_PLAYER_PATH . 'includes/class-braicapo-plugin.php';
 
 \BrainstormCafe\SimplePodcastPlayer\Plugin::instance();

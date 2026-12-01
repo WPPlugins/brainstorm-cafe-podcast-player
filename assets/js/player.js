@@ -4,6 +4,22 @@
 	var strings = window.braicapo_player_l10n || {};
 	var progressKey = 'braicapo_resume_v1';
 	var progressOwners = new Map();
+	var mediaOwner = null;
+	var mediaSession = null;
+	var handledHash = null;
+	try { mediaSession = navigator.mediaSession || null; } catch ( error ) { /* Optional browser capability. */ }
+	var mediaActions = [ 'play', 'pause', 'stop', 'seekbackward', 'seekforward', 'seekto' ];
+	function releaseMedia() {
+		if ( ! mediaSession || ! mediaOwner ) { return; }
+		mediaOwner = null;
+		try { mediaSession.metadata = null; mediaSession.playbackState = 'none'; } catch ( error ) { /* Optional metadata. */ }
+		mediaActions.forEach( function ( action ) { try { mediaSession.setActionHandler( action, null ); } catch ( error ) { /* Unsupported action. */ } } );
+		try { if ( mediaSession.setPositionState ) { mediaSession.setPositionState(); } } catch ( error ) { /* Optional position. */ }
+	}
+	window.addEventListener( 'hashchange', function () {
+		handledHash = null;
+		document.querySelectorAll( '[data-braicapo-player]' ).forEach( function ( player ) { player.dispatchEvent( new Event( 'braicapo:shared-link' ) ); } );
+	} );
 	var maxProgressAge = 30 * 24 * 60 * 60 * 1000;
 
 	function readProgress() {
@@ -13,11 +29,13 @@
 			var data = JSON.parse( raw );
 			var clean = {};
 			if ( ! data || Array.isArray( data ) || typeof data !== 'object' ) { return clean; }
-			Object.keys( data ).sort( function ( a, b ) { return ( data[b] && data[b].updated || 0 ) - ( data[a] && data[a].updated || 0 ); } ).forEach( function ( key ) {
+			var now = Date.now();
+			// Validate before sorting: malformed JSON values must never be coerced as numbers.
+			Object.keys( data ).filter( function ( key ) {
 				var entry = data[key];
-				if ( Object.keys( clean ).length < 100 && /^[a-f0-9]{32}:[a-f0-9]{12}$/.test( key ) && entry && Number.isFinite( entry.time ) && entry.time >= 5 && Number.isFinite( entry.updated ) && entry.updated <= Date.now() && Date.now() - entry.updated < maxProgressAge ) {
-					clean[key] = { time: entry.time, updated: entry.updated };
-				}
+				return /^[a-f0-9]{32}:[a-f0-9]{12}$/.test( key ) && entry && Number.isFinite( entry.time ) && entry.time >= 5 && Number.isFinite( entry.updated ) && entry.updated <= now && now - entry.updated < maxProgressAge;
+			} ).sort( function ( a, b ) { return data[b].updated - data[a].updated; } ).slice( 0, 100 ).forEach( function ( key ) {
+				clean[key] = { time: data[key].time, updated: data[key].updated };
 			} );
 			return clean;
 		} catch ( error ) { return {}; }
@@ -84,6 +102,18 @@
 		}
 		function playerNode( selector ) { return playerNodes( selector )[0] || null; }
 
+		// Keep publisher tables readable and keyboard-scrollable in narrow layouts.
+		player.querySelectorAll( '.braicapo-podcast-description table, .braicapo-episode-description table' ).forEach( function ( table ) {
+			if ( table.closest( '[data-braicapo-player]' ) !== player ) { return; }
+			var scroll = document.createElement( 'div' );
+			scroll.className = 'braicapo-table-scroll';
+			scroll.tabIndex = 0;
+			scroll.setAttribute( 'role', 'region' );
+			scroll.setAttribute( 'aria-label', strings.scrollableTable || 'Scrollable show notes table' );
+			table.parentNode.insertBefore( scroll, table );
+			scroll.appendChild( table );
+		} );
+
 		var audio = playerNode( 'audio[data-braicapo-audio]' );
 		var nowTitle = playerNode( '[data-braicapo-now-title]' );
 		var nowState = playerNode( '.braicapo-now-playing > span' );
@@ -140,13 +170,16 @@
 		function saveProgress() {
 			if ( ! resumeEnabled || ! audio || ! currentButton || ! didPlay || progressSuppressed || pendingSeek || audio.readyState < 1 ) { return; }
 			var key = episodeKey();
-			if ( progressOwners.get( key ) !== player ) { return; }
+			var owner = progressOwners.get( key );
+			if ( ! owner || owner.player !== player ) { return; }
 			if ( ! /^[a-f0-9]{32}:[a-f0-9]{12}$/.test( key ) ) { return; }
 			var data = readProgress();
 			if ( audio.ended || audio.currentTime < 5 || ( Number.isFinite( audio.duration ) && audio.currentTime >= audio.duration - 5 ) ) {
 				delete data[key];
+				owner.reset = true;
 			} else if ( Number.isFinite( audio.currentTime ) ) {
 				data[key] = { time: audio.currentTime, updated: Date.now() };
+				owner.reset = false;
 			}
 			writeProgress( data );
 			lastSave = Date.now();
@@ -216,6 +249,7 @@
 		}
 
 		function updateButtons() {
+			updateMedia();
 			var isPlaying = audio && ! audio.paused && ! audio.ended && ! hasPlaybackError;
 			if ( nowState ) {
 				nowState.textContent = isPlaying ? ( strings.nowPlaying || 'Now playing:' ) : ( audio && audio.ended ? ( strings.finished || 'Finished' ) : ( didPlay ? ( strings.paused || 'Paused' ) : ( strings.ready || 'Ready to play' ) ) );
@@ -242,6 +276,7 @@
 		}
 
 		function updateProgress() {
+			updateMedia();
 			if ( ! audio ) {
 				return;
 			}
@@ -266,6 +301,48 @@
 			}
 		}
 
+		function updateMedia() {
+			if ( ! mediaSession || mediaOwner !== player || ! audio ) { return; }
+			try { mediaSession.playbackState = audio.ended ? 'none' : ( audio.paused ? 'paused' : 'playing' ); } catch ( error ) { /* Optional state. */ }
+			if ( ! mediaSession.setPositionState ) { return; }
+			try {
+				if ( Number.isFinite( audio.duration ) && audio.duration > 0 && Number.isFinite( audio.currentTime ) && audio.playbackRate > 0 ) {
+					mediaSession.setPositionState( { duration: audio.duration, playbackRate: audio.playbackRate, position: Math.max( 0, Math.min( audio.currentTime, audio.duration ) ) } );
+				} else { mediaSession.setPositionState(); }
+			} catch ( error ) { /* Invalid or unsupported platform position must not interrupt playback. */ }
+		}
+
+		function deviceSeek( time ) {
+			if ( ! audio || ! Number.isFinite( time ) ) { return; }
+			pendingSeek = null;
+			if ( seekTo( time ) ) { manualSeekPending = audio.paused; resumeAttempted.add( episodeKey() ); saveProgress(); }
+			updateMedia();
+		}
+
+		function claimMedia() {
+			if ( ! mediaSession ) { return; }
+			if ( player.dataset.braicapoMediaControls !== 'true' ) { releaseMedia(); return; }
+			mediaOwner = player;
+			try {
+				if ( typeof window.MediaMetadata === 'function' ) {
+					var cover = safeHttpUrl( currentButton.dataset.braicapoEpisodeImage || player.dataset.braicapoPodcastImage || '', false );
+					mediaSession.metadata = new window.MediaMetadata( { title: currentButton.dataset.episodeTitle || '', artist: player.dataset.braicapoPodcastTitle || '', album: player.dataset.braicapoPodcastTitle || '', artwork: cover ? [ { src: cover } ] : [] } );
+				}
+			} catch ( error ) { /* Metadata support varies by browser. */ }
+			var handlers = {
+				play: playAudio,
+				pause: function () { audio.pause(); },
+				stop: function () { audio.pause(); deviceSeek( 0 ); },
+				seekbackward: function ( details ) { var offset = details && Number.isFinite( details.seekOffset ) && details.seekOffset > 0 ? details.seekOffset : 15; deviceSeek( audio.currentTime - offset ); },
+				seekforward: function ( details ) { var offset = details && Number.isFinite( details.seekOffset ) && details.seekOffset > 0 ? details.seekOffset : 30; deviceSeek( audio.currentTime + offset ); },
+				seekto: function ( details ) { if ( details ) { deviceSeek( details.seekTime ); } }
+			};
+			mediaActions.forEach( function ( action ) {
+				try { mediaSession.setActionHandler( action, function ( details ) { if ( mediaOwner === player ) { handlers[action]( details ); } } ); } catch ( error ) { /* Unsupported action. */ }
+			} );
+			updateMedia();
+		}
+
 		function updateVolume() {
 			if ( ! audio ) {
 				return;
@@ -275,6 +352,7 @@
 			var displayedVolume = muted ? 0 : audio.volume;
 			if ( volumeSlider ) {
 				volumeSlider.value = String( displayedVolume );
+				volumeSlider.setAttribute( 'aria-valuetext', Math.round( displayedVolume * 100 ) + '%' );
 				volumeSlider.style.setProperty( '--braicapo-volume-position', ( displayedVolume * 100 ) + '%' );
 			}
 			if ( muteButton ) {
@@ -297,13 +375,23 @@
 			clearPlaybackError();
 			var attempt = ++playAttempt;
 			var button = currentButton;
-			if ( audio.error ) { audio.load(); }
 			if ( audio.ended ) { seekTo( 0 ); }
 			var previousOwner = progressOwners.get( episodeKey() );
-			if ( resumeEnabled && ! progressSuppressed && ! manualSeekPending && ( ! resumeAttempted.has( episodeKey() ) || ( previousOwner && previousOwner !== player ) ) ) {
+			if ( resumeEnabled && ! progressSuppressed && ! manualSeekPending && ( ! resumeAttempted.has( episodeKey() ) || ( previousOwner && previousOwner.player !== player ) ) ) {
 				resumeAttempted.add( episodeKey() );
 				var entry = readProgress()[episodeKey()];
-				if ( entry && ! pendingSeek ) { pendingSeek = { time: entry.time, button: currentButton, resume: true }; }
+				if ( ! pendingSeek ) {
+					if ( previousOwner && previousOwner.player !== player && previousOwner.reset ) {
+						pendingSeek = { time: 0, button: currentButton, resume: true };
+					} else if ( entry ) { pendingSeek = { time: entry.time, button: currentButton, resume: true }; }
+				}
+			}
+			if ( audio.error ) {
+				// Reloading clears currentTime; restore it unless a chapter or shared resume takes priority.
+				if ( ! pendingSeek && Number.isFinite( audio.currentTime ) && audio.currentTime > 0 ) {
+					pendingSeek = { time: audio.currentTime, button: currentButton, resume: false };
+				}
+				audio.load();
 			}
 			applyPendingSeek();
 			var playPromise;
@@ -330,7 +418,7 @@
 			currentButton = button;
 			if ( changedEpisode ) { resumeAttempted.delete( episodeKey() ); }
 			clearPlaybackError();
-			if ( ! sameUrl( audio.src, source ) ) {
+			if ( changedEpisode || ! sameUrl( audio.src, source ) ) {
 				audio.src = source;
 				audio.load();
 				if ( speedControl ) { audio.playbackRate = parseFloat( speedControl.value ) || 1; }
@@ -380,10 +468,26 @@
 				status.textContent = strings.chaptersLoading || 'Loading chapters…';
 
 				var controller = typeof AbortController === 'function' ? new AbortController() : null;
+				var reader = null;
+				var responseBody = null;
+				var cancelled = false;
+				function cancelStream( stream ) {
+					if ( ! stream || typeof stream.cancel !== 'function' ) { return; }
+					try {
+						var cancellation = stream.cancel();
+						if ( cancellation && typeof cancellation.catch === 'function' ) { cancellation.catch( function () {} ); }
+					} catch ( error ) { /* A failed cancellation must not hide the recovery controls. */ }
+				}
+				function cancelRequest() {
+					if ( cancelled ) { return; }
+					cancelled = true;
+					if ( controller ) { controller.abort(); }
+					cancelStream( reader || responseBody );
+				}
 				var timeout;
 				var timeoutPromise = new Promise( function ( resolve, reject ) {
 					timeout = window.setTimeout( function () {
-						if ( controller ) { controller.abort(); }
+						cancelRequest();
 						reject( new Error( 'Chapter request timed out.' ) );
 					}, 15000 );
 				} );
@@ -392,21 +496,24 @@
 					referrerPolicy: 'no-referrer',
 					signal: controller ? controller.signal : undefined
 				} ).then( function ( response ) {
+					responseBody = response.body;
+					if ( cancelled ) { cancelStream( responseBody ); throw new Error( 'Chapter request timed out.' ); }
 					if ( ! response.ok || ( response.url && ! safeHttpUrl( response.url, true ) ) ) {
 						throw new Error( 'Chapter request failed.' );
 					}
 					var maxBytes = 1024 * 1024;
 					if ( Number( response.headers.get( 'content-length' ) ) > maxBytes ) { throw new Error( 'Chapter file is too large.' ); }
 					if ( response.body && response.body.getReader && typeof TextDecoder === 'function' ) {
-						var reader = response.body.getReader();
+						reader = response.body.getReader();
 						var decoder = new TextDecoder();
 						var size = 0;
 						var text = '';
 						function readChunk() {
 							return reader.read().then( function ( chunk ) {
+								if ( cancelled ) { throw new Error( 'Chapter request cancelled.' ); }
 								if ( chunk.done ) { return JSON.parse( text + decoder.decode() ); }
 								size += chunk.value.byteLength;
-								if ( size > maxBytes ) { reader.cancel(); throw new Error( 'Chapter file is too large.' ); }
+								if ( size > maxBytes ) { throw new Error( 'Chapter file is too large.' ); }
 								text += decoder.decode( chunk.value, { stream: true } );
 								return readChunk();
 							} );
@@ -443,7 +550,7 @@
 						time.className = 'braicapo-chapter-time';
 						time.textContent = formatTime( startTime );
 						title.className = 'braicapo-chapter-title';
-						title.textContent = String( chapter.title || ( ( strings.chapterUntitled || 'Untitled chapter' ) + ' ' + ( index + 1 ) ) );
+						title.textContent = typeof chapter.title === 'string' && chapter.title.trim() ? chapter.title.trim() : ( ( strings.chapterUntitled || 'Untitled chapter' ) + ' ' + ( index + 1 ) );
 						jumpButton.appendChild( time );
 						jumpButton.appendChild( title );
 						jumpButton.addEventListener( 'click', function () {
@@ -473,7 +580,7 @@
 					status.textContent = strings.chaptersReady || 'Chapters ready.';
 				} ).catch( function () {
 					window.clearTimeout( timeout );
-					if ( controller ) { controller.abort(); }
+					cancelRequest();
 					loadButton.disabled = false;
 					status.textContent = strings.chaptersError || 'Chapters could not be loaded. You can still open the chapter file.';
 				} );
@@ -556,8 +663,9 @@
 				didPlay = true;
 				manualSeekPending = false;
 				progressSuppressed = false;
-				if ( resumeEnabled ) { progressOwners.set( episodeKey(), player ); }
+				if ( resumeEnabled ) { progressOwners.set( episodeKey(), { player: player, reset: false } ); }
 				clearPlaybackError();
+				claimMedia();
 				player.classList.add( 'braicapo-player-has-played' );
 				player.classList.remove( 'braicapo-sticky-dismissed' );
 				document.querySelectorAll( '[data-braicapo-player]' ).forEach( function ( otherPlayer ) {
@@ -582,7 +690,8 @@
 			audio.addEventListener( 'durationchange', updateProgress );
 			audio.addEventListener( 'emptied', updateProgress );
 			audio.addEventListener( 'volumechange', updateVolume );
-			audio.addEventListener( 'error', function () { pendingSeek = null; showPlaybackError(); } );
+			audio.addEventListener( 'ratechange', updateMedia );
+			audio.addEventListener( 'error', showPlaybackError );
 			audio.addEventListener( 'waiting', function () { if ( nowState && ! audio.paused ) { nowState.textContent = strings.loading || 'Loading audio…'; } } );
 			audio.addEventListener( 'playing', function () { clearPlaybackError(); updateButtons(); } );
 			player.addEventListener( 'braicapo:save-progress', saveProgress );
@@ -598,6 +707,69 @@
 				updateLayout();
 				if ( mainPlay ) { mainPlay.focus( { preventScroll: true } ); }
 			} );
+		}
+
+		var sharePanel = playerNode( '[data-braicapo-share-panel]' );
+		if ( sharePanel ) {
+			var shareInput = sharePanel.querySelector( '[data-braicapo-share-url]' );
+			var shareTime = sharePanel.querySelector( '[data-braicapo-share-time]' );
+			var shareStatus = sharePanel.querySelector( '[data-braicapo-share-status]' );
+			var nativeShare = sharePanel.querySelector( '[data-braicapo-native-share]' );
+			var sharedButton = null;
+			var sharedTitle = '';
+			var sharedId = '';
+			var sharedTime = 0;
+			function shareUrl() {
+				var url = new URL( window.location.href );
+				url.username = ''; url.password = '';
+				// Public links must not copy WordPress preview nonces or Customizer state.
+				[ 'preview', 'preview_id', 'preview_nonce', '_wpnonce', '_wp_http_referer', 'customize_changeset_uuid', 'customize_theme', 'customize_messenger_channel', 'customize_autosaved' ].forEach( function ( key ) { url.searchParams.delete( key ); } );
+				url.hash = 'braicapo=' + feedId + ':' + sharedId + ( shareTime.checked ? '&t=' + sharedTime : '' );
+				shareInput.value = url.href;
+				shareStatus.textContent = '';
+			}
+			function closeShare() { sharePanel.hidden = true; if ( sharedButton ) { sharedButton.focus( { preventScroll: true } ); } }
+			playerNodes( '[data-braicapo-share]' ).forEach( function ( button ) {
+				button.hidden = false;
+				button.addEventListener( 'click', function () {
+					sharedId = button.dataset.braicapoShare;
+					var target = playButtons.find( function ( item ) { return item.dataset.braicapoShareId === sharedId || item.dataset.braicapoEpisodeId === sharedId; } );
+					if ( ! target ) { return; }
+					sharedButton = button;
+					sharedTitle = target.dataset.episodeTitle || '';
+					var position = target === currentButton && audio ? ( pendingSeek && pendingSeek.button === target ? pendingSeek.time : audio.currentTime ) : 0;
+					sharedTime = Number.isFinite( position ) ? Math.max( 0, Math.min( 2147483647, Math.floor( position ) ) ) : 0;
+					shareTime.checked = sharedTime > 0;
+					sharePanel.querySelector( '[data-braicapo-share-time-label]' ).textContent = formatTime( sharedTime );
+					sharePanel.querySelector( '[data-braicapo-share-title]' ).textContent = sharedTitle;
+					sharePanel.hidden = false;
+					shareUrl();
+					shareInput.focus(); shareInput.select();
+				} );
+			} );
+			shareTime.addEventListener( 'change', shareUrl );
+			sharePanel.querySelector( '[data-braicapo-close-share]' ).addEventListener( 'click', closeShare );
+			sharePanel.addEventListener( 'keydown', function ( event ) { if ( event.key === 'Escape' ) { event.preventDefault(); closeShare(); } } );
+			sharePanel.querySelector( '[data-braicapo-copy-link]' ).addEventListener( 'click', function () {
+				function fallback() {
+					var focused = document.activeElement;
+					shareInput.focus(); shareInput.select();
+					var copied = false;
+					try { copied = document.execCommand( 'copy' ); } catch ( error ) { /* Manual selection remains available. */ }
+					shareStatus.textContent = copied ? ( strings.shareCopied || 'Link copied.' ) : ( strings.shareFailed || 'Copy failed. Select and copy the link below.' );
+					if ( copied && focused ) { focused.focus(); }
+				}
+				if ( navigator.clipboard && window.isSecureContext ) {
+					navigator.clipboard.writeText( shareInput.value ).then( function () { shareStatus.textContent = strings.shareCopied || 'Link copied.'; }, fallback );
+				} else { fallback(); }
+			} );
+			if ( navigator.share ) {
+				nativeShare.hidden = false;
+				nativeShare.addEventListener( 'click', function () {
+					try { Promise.resolve( navigator.share( { title: sharedTitle, url: shareInput.value } ) ).catch( function ( error ) { if ( ! error || error.name !== 'AbortError' ) { shareStatus.textContent = strings.shareFailed || 'Copy failed. Select and copy the link below.'; } } ); }
+					catch ( error ) { shareStatus.textContent = strings.shareFailed || 'Copy failed. Select and copy the link below.'; }
+				} );
+			}
 		}
 
 		var episodes = Array.prototype.slice.call( playerNodes( 'article.braicapo-episode[data-braicapo-episode]' ) );
@@ -667,7 +839,40 @@
 			} );
 		}
 
+		function applySharedLink() {
+			if ( player.classList.contains( 'braicapo-is-preview' ) || ! audio || handledHash === window.location.hash || window.location.hash.length > 128 ) { return; }
+			var parameters = new URLSearchParams( window.location.hash.slice( 1 ) );
+			var match = /^([a-f0-9]{32}):([a-f0-9]{12})$/.exec( parameters.get( 'braicapo' ) || '' );
+			if ( ! match || match[1] !== feedId ) { return; }
+			var target = playButtons.find( function ( button ) { return button.dataset.braicapoShareId === match[2] || button.dataset.braicapoEpisodeId === match[2]; } );
+			var linkStatus = playerNode( '[data-braicapo-link-status]' );
+			if ( ! target ) {
+				var elsewhere = Array.prototype.some.call( document.querySelectorAll( '[data-braicapo-player]' ), function ( other ) {
+					return other !== player && other.dataset.braicapoFeedId === feedId && ! other.classList.contains( 'braicapo-is-preview' ) && !! other.querySelector( 'button[data-braicapo-play][data-braicapo-share-id="' + match[2] + '"],button[data-braicapo-play][data-braicapo-episode-id="' + match[2] + '"]' );
+				} );
+				if ( linkStatus && ! elsewhere ) { linkStatus.hidden = false; linkStatus.textContent = strings.linkMissing || 'This shared episode is no longer included in this player.'; }
+				return;
+			}
+			var rawTime = parameters.get( 't' ) || '0';
+			var time = /^\d{1,10}$/.test( rawTime ) && Number( rawTime ) <= 2147483647 ? Number( rawTime ) : 0;
+			saveProgress();
+			audio.pause();
+			if ( ! activateEpisode( target ) ) { return; }
+			if ( mediaOwner === player ) { releaseMedia(); }
+			pendingSeek = { time: time, button: target, resume: false };
+			manualSeekPending = true;
+			resumeAttempted.add( episodeKey() );
+			applyPendingSeek();
+			if ( search ) { search.value = ''; }
+			if ( season ) { season.value = ''; }
+			visibleLimit = Math.max( perPage, episodes.indexOf( target.closest( '[data-braicapo-episode]' ) ) + 1 );
+			applyFilters( false );
+			if ( linkStatus ) { linkStatus.hidden = false; linkStatus.textContent = ( strings.linkReady || 'Shared episode selected. Press Play to listen.' ) + ' ' + formatTime( time ); }
+			handledHash = window.location.hash;
+		}
+		player.addEventListener( 'braicapo:shared-link', applySharedLink );
 		applyFilters( true );
+		applySharedLink();
 	}
 
 	function initAll( root ) {

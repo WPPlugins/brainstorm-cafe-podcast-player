@@ -66,6 +66,8 @@ final class Plugin {
 
 		$this->settings->set_renderer( $this->renderer );
 		$this->settings->register_hooks();
+		$builder = new Builder( $this->settings, $this->feeds, $this->renderer );
+		$builder->register_hooks();
 
 		add_action( 'init', array( $this, 'register_public_features' ) );
 		add_action( 'wp_enqueue_scripts', array( $this, 'maybe_enqueue_player_assets' ) );
@@ -123,6 +125,11 @@ final class Plugin {
 				'chaptersReady'   => __( 'Chapters ready.', 'brainstorm-cafe-podcast-player' ),
 				'chaptersError'   => __( 'Chapters could not be loaded. You can still open the chapter file.', 'brainstorm-cafe-podcast-player' ),
 				'chapterUntitled' => __( 'Untitled chapter', 'brainstorm-cafe-podcast-player' ),
+				'scrollableTable' => __( 'Scrollable show notes table', 'brainstorm-cafe-podcast-player' ),
+				'shareCopied'     => __( 'Link copied.', 'brainstorm-cafe-podcast-player' ),
+				'shareFailed'     => __( 'Copy failed. Select and copy the link below.', 'brainstorm-cafe-podcast-player' ),
+				'linkReady'       => __( 'Shared episode selected. Press Play to listen.', 'brainstorm-cafe-podcast-player' ),
+				'linkMissing'     => __( 'This shared episode is no longer included in this player.', 'brainstorm-cafe-podcast-player' ),
 				'ready'           => __( 'Ready to play', 'brainstorm-cafe-podcast-player' ),
 				'paused'          => __( 'Paused', 'brainstorm-cafe-podcast-player' ),
 				'finished'        => __( 'Finished', 'brainstorm-cafe-podcast-player' ),
@@ -212,6 +219,12 @@ final class Plugin {
 	public function render_shortcode( $attributes = array() ) {
 		$defaults = array(
 			'feed'                 => '',
+			'display'              => '',
+			'episode'              => '',
+			'accent'               => '',
+			'background'           => '',
+			'sharing'              => '',
+			'media_controls'       => '',
 			'theme'                => '',
 			'layout'               => '',
 			'transparent'          => '',
@@ -253,6 +266,12 @@ final class Plugin {
 	 */
 	public function render_block( $attributes ) {
 		$map = array(
+			'display'       => isset( $attributes['display'] ) ? $attributes['display'] : '',
+			'episode'       => isset( $attributes['episode'] ) ? $attributes['episode'] : '',
+			'accent'        => isset( $attributes['accent'] ) ? $attributes['accent'] : '',
+			'background'    => isset( $attributes['background'] ) ? $attributes['background'] : '',
+			'sharing'       => isset( $attributes['sharing'] ) ? $attributes['sharing'] : '',
+			'media_controls' => isset( $attributes['mediaControls'] ) ? $attributes['mediaControls'] : '',
 			'feed'          => isset( $attributes['feed'] ) ? $attributes['feed'] : '',
 			'theme'         => isset( $attributes['theme'] ) ? $attributes['theme'] : '',
 			'layout'        => isset( $attributes['layout'] ) ? $attributes['layout'] : '',

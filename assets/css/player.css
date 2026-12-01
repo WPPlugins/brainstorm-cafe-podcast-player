@@ -31,6 +31,7 @@
 	font-family: var(--braicapo-font);
 	font-size: 16px;
 	line-height: 1.55;
+	overflow-wrap: anywhere;
 }
 
 .braicapo-block-wrapper.alignwide .braicapo-player,
@@ -1384,7 +1385,14 @@
 .braicapo-playback-feedback p { margin: 0 0 .25rem; }
 .braicapo-player .braicapo-episode:focus { outline: 3px solid var(--braicapo-accent); outline-offset: 3px; }
 .braicapo-player .braicapo-episode-description,
-.braicapo-player .braicapo-podcast-description { overflow-wrap: anywhere; }
+.braicapo-player .braicapo-podcast-description { overflow-wrap: anywhere; overflow-x: auto; }
+.braicapo-player .braicapo-podcast-title,
+.braicapo-player .braicapo-episode-title,
+.braicapo-player .braicapo-episode-author,
+.braicapo-player .braicapo-episode-meta,
+.braicapo-player .braicapo-chapter-title { overflow-wrap: anywhere; }
+.braicapo-player .braicapo-table-scroll { max-width: 100%; overflow-x: auto; }
+.braicapo-player .braicapo-table-scroll:focus-visible { outline: 3px solid var(--braicapo-accent); outline-offset: -3px; }
 .braicapo-player .braicapo-episode-description img,
 .braicapo-player .braicapo-podcast-description img { max-width: 100%; height: auto; }
 .braicapo-player .braicapo-episode-description pre,
@@ -1431,3 +1439,14 @@
 .braicapo-player .braicapo-controls-narrow .braicapo-skip-button { width: 28px; min-width: 28px; }
 .braicapo-controls-narrow .braicapo-speed-control { justify-self: end; }
 .braicapo-controls-narrow .braicapo-speed-control select { min-width: 62px; height: 34px; padding-right: 1.45rem; font-size: .72rem; }
+
+/* Sharing stays outside the sticky bar so playback controls remain compact. */
+.braicapo-player .braicapo-share-button, .braicapo-player .braicapo-share-actions button { font: inherit; font-size: .85rem; line-height: 1.4; color: var(--braicapo-text); background: var(--braicapo-surface); border: 1px solid var(--braicapo-border); border-radius: 8px; padding: .55rem .8rem; cursor: pointer; text-decoration: none; box-shadow: none; }
+.braicapo-player .braicapo-share-button:focus-visible, .braicapo-player .braicapo-share-panel :focus-visible { outline: 3px solid var(--braicapo-accent); outline-offset: 3px; }
+.braicapo-player .braicapo-share-panel { margin: 1rem 0; padding: 1rem; background: var(--braicapo-surface); color: var(--braicapo-text); border: 1px solid var(--braicapo-border); border-radius: 12px; }
+.braicapo-player .braicapo-share-panel > strong, .braicapo-player .braicapo-share-panel > label { display: block; margin-bottom: .6rem; }
+.braicapo-player .braicapo-share-panel input[type=text] { width: 100% !important; max-width: 100%; min-width: 0; margin: 0 0 .8rem; padding: .65rem; color: var(--braicapo-field-text) !important; background: var(--braicapo-field-bg) !important; border: 1px solid var(--braicapo-field-border) !important; border-radius: 8px; font: inherit; font-size: .9rem; box-shadow: none !important; }
+.braicapo-player .braicapo-share-panel input[type=checkbox] { width: auto; accent-color: var(--braicapo-accent); }
+.braicapo-player .braicapo-share-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.braicapo-player .braicapo-share-panel p { margin: .5rem 0 0; }
+.braicapo-player.braicapo-display-single .braicapo-results-count, .braicapo-player.braicapo-display-latest .braicapo-results-count { display: none; }

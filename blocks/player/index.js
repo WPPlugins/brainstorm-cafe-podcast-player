@@ -8,6 +8,7 @@
 	var PanelBody = components.PanelBody;
 	var TextControl = components.TextControl;
 	var SelectControl = components.SelectControl;
+	var ColorPalette = components.ColorPalette;
 	var Notice = components.Notice;
 	var __ = i18n.__;
 	var ServerSideRender = serverSideRender.default || serverSideRender;
@@ -26,6 +27,12 @@
 		description: __( 'Display a customizable, searchable podcast episode library from an RSS feed.', 'brainstorm-cafe-podcast-player' ),
 		attributes: {
 			feed: { type: 'string', default: '' },
+			display: { type: 'string', default: '' },
+			episode: { type: 'string', default: '' },
+			accent: { type: 'string', default: '' },
+			background: { type: 'string', default: '' },
+			sharing: { type: 'string', default: '' },
+			mediaControls: { type: 'string', default: '' },
 			theme: { type: 'string', default: '' },
 			layout: { type: 'string', default: '' },
 			transparent: { type: 'string', default: '' },
@@ -50,6 +57,8 @@
 			var previewAttributes = Object.assign( {}, attributes, {
 				sticky: 'no',
 				resume: 'no',
+				sharing: 'no',
+				mediaControls: 'no',
 				perPage: 3,
 				maxEpisodes: 3,
 				search: 'no',
@@ -70,6 +79,12 @@
 					el(
 						PanelBody,
 						{ title: __( 'Podcast source', 'brainstorm-cafe-podcast-player' ), initialOpen: true },
+						el( SelectControl, {
+							label: __( 'Display', 'brainstorm-cafe-podcast-player' ), value: attributes.display || 'library',
+							options: [ { label: __( 'Episode library', 'brainstorm-cafe-podcast-player' ), value: 'library' }, { label: __( 'Latest episode', 'brainstorm-cafe-podcast-player' ), value: 'latest' }, { label: __( 'One selected episode', 'brainstorm-cafe-podcast-player' ), value: 'single' } ],
+							onChange: function ( value ) { setAttributes( { display: value } ); }
+						} ),
+						attributes.display === 'single' ? el( TextControl, { label: __( 'Episode ID', 'brainstorm-cafe-podcast-player' ), value: attributes.episode, help: __( 'Use the 12-character episode ID from the Player builder shortcode. The selected episode must remain in the feed.', 'brainstorm-cafe-podcast-player' ), onChange: function ( value ) { setAttributes( { episode: value.trim() } ); } } ) : null,
 						el( TextControl, {
 							label: __( 'Feed URL override', 'brainstorm-cafe-podcast-player' ),
 							help: __( 'Leave empty to use the feed from Podcast Player in the dashboard.', 'brainstorm-cafe-podcast-player' ),
@@ -114,6 +129,8 @@
 							options: inheritBooleanOptions,
 							onChange: function ( value ) { setAttributes( { sticky: value } ); }
 						} ),
+						el( SelectControl, { label: __( 'Episode sharing', 'brainstorm-cafe-podcast-player' ), value: attributes.sharing, options: inheritBooleanOptions, onChange: function ( value ) { setAttributes( { sharing: value } ); } } ),
+						el( SelectControl, { label: __( 'Device media controls', 'brainstorm-cafe-podcast-player' ), value: attributes.mediaControls, options: inheritBooleanOptions, onChange: function ( value ) { setAttributes( { mediaControls: value } ); } } ),
 						el( SelectControl, {
 							label: __( 'Resume listening on this browser', 'brainstorm-cafe-podcast-player' ),
 							help: __( 'Optional browser storage. Positions older than 30 days are ignored and removed on the next save or clear.', 'brainstorm-cafe-podcast-player' ),
@@ -121,6 +138,13 @@
 							options: inheritBooleanOptions,
 							onChange: function ( value ) { setAttributes( { resume: value } ); }
 						} )
+					),
+					el( PanelBody, { title: __( 'Custom colors', 'brainstorm-cafe-podcast-player' ), initialOpen: false },
+						el( 'p', {}, __( 'Clear a color to use the theme defaults. Text and accent shades adjust for contrast.', 'brainstorm-cafe-podcast-player' ) ),
+						el( 'p', {}, __( 'Accent color', 'brainstorm-cafe-podcast-player' ) ),
+						el( ColorPalette, { 'aria-label': __( 'Accent color', 'brainstorm-cafe-podcast-player' ), value: attributes.accent || undefined, clearable: true, onChange: function ( value ) { setAttributes( { accent: value || '' } ); } } ),
+						el( 'p', {}, __( 'Background color', 'brainstorm-cafe-podcast-player' ) ),
+						el( ColorPalette, { 'aria-label': __( 'Background color', 'brainstorm-cafe-podcast-player' ), value: attributes.background || undefined, clearable: true, onChange: function ( value ) { setAttributes( { background: value || '' } ); } } )
 					),
 					el(
 						PanelBody,

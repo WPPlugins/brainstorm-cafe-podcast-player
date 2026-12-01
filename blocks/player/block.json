@@ -2,7 +2,7 @@
 	"$schema": "https://schemas.wp.org/trunk/block.json",
 	"apiVersion": 3,
 	"name": "brainstorm-cafe/simple-podcast-player",
-	"version": "1.6.2",
+	"version": "1.7.1",
 	"title": "Brainstorm Cafe Podcast Player",
 	"category": "embed",
 	"icon": "controls-volumeon",
@@ -63,6 +63,30 @@
 			"default": ""
 		},
 		"resume": {
+			"type": "string",
+			"default": ""
+		},
+		"display": {
+			"type": "string",
+			"default": ""
+		},
+		"episode": {
+			"type": "string",
+			"default": ""
+		},
+		"accent": {
+			"type": "string",
+			"default": ""
+		},
+		"background": {
+			"type": "string",
+			"default": ""
+		},
+		"sharing": {
+			"type": "string",
+			"default": ""
+		},
+		"mediaControls": {
 			"type": "string",
 			"default": ""
 		}

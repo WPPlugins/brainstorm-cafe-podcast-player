@@ -28,7 +28,7 @@ final class Feed_Repository {
 	const PODCAST_NS_LEGACY = 'https://github.com/Podcastindex-org/podcast-namespace/blob/main/docs/1.0.md';
 
 	/** Normalized cache schema, bumped when episode fields change. */
-	const CACHE_SCHEMA = 5;
+	const CACHE_SCHEMA = 8;
 
 	/** Maximum downloaded feed body (10 MiB). */
 	const MAX_FEED_BYTES = 10485760;
@@ -48,7 +48,7 @@ final class Feed_Repository {
 		$url   = $this->safe_url( $url );
 		$limit = max( 1, min( 200, is_scalar( $limit ) ? absint( $limit ) : 100 ) );
 
-		if ( ! $url || ! wp_http_validate_url( $url ) ) {
+		if ( ! $url ) {
 			return new \WP_Error(
 				'braicapo_invalid_feed_url',
 				__( 'The podcast feed URL is not valid.', 'brainstorm-cafe-podcast-player' )
@@ -71,6 +71,14 @@ final class Feed_Repository {
 			if ( false !== $cached ) {
 				delete_transient( $cache_key );
 			}
+		}
+
+		// Cached data needs no network lookup. Validate destinations before a fresh request.
+		if ( ! wp_http_validate_url( $url ) ) {
+			return new \WP_Error(
+				'braicapo_invalid_feed_url',
+				__( 'The podcast feed URL is not valid.', 'brainstorm-cafe-podcast-player' )
+			);
 		}
 
 		require_once ABSPATH . WPINC . '/feed.php';
@@ -111,6 +119,12 @@ final class Feed_Repository {
 		add_filter( 'http_response', $response_limits, 10, 3 );
 		try {
 			$feed = fetch_feed( $url );
+		} catch ( \Throwable $error ) {
+			// Parser or integration failures must not expose internal exception details.
+			$feed = new \WP_Error(
+				'braicapo_feed_parser_failed',
+				__( 'The feed parser encountered an unexpected error. Please try again later.', 'brainstorm-cafe-podcast-player' )
+			);
 		} finally {
 			remove_filter( 'wp_feed_cache_transient_lifetime', $cache_lifetime );
 			remove_action( 'wp_feed_options', $feed_options );
@@ -134,10 +148,20 @@ final class Feed_Repository {
 
 		$podcast_image = $this->get_channel_image( $feed );
 		$episodes      = array();
-		$items         = $feed->get_items( 0, $limit );
-
+		$items         = $feed->get_items( 0, 200 );
+		$guid_counts   = array();
+		// Inspect the bounded archive so duplicate GUID handling is independent of display limits.
 		foreach ( $items as $item ) {
-			$episode = $this->normalize_item( $item, $podcast_image );
+			$guid = $item->get_id( false, false );
+			if ( is_string( $guid ) && '' !== $guid ) {
+				$key                 = md5( $guid );
+				$guid_counts[ $key ] = isset( $guid_counts[ $key ] ) ? $guid_counts[ $key ] + 1 : 1;
+			}
+		}
+
+		foreach ( array_slice( $items, 0, $limit ) as $item ) {
+			$guid    = $item->get_id( false, false );
+			$episode = $this->normalize_item( $item, $podcast_image, is_string( $guid ) && '' !== $guid && $guid_counts[ md5( $guid ) ] > 1 );
 			if ( $episode ) {
 				$episodes[] = $episode;
 			}
@@ -190,7 +214,7 @@ final class Feed_Repository {
 			if ( ! is_array( $episode ) || ! isset( $episode['timestamp'], $episode['explicit'], $episode['transcripts'], $episode['chapters'] ) || ! is_int( $episode['timestamp'] ) || ! is_bool( $episode['explicit'] ) || ! is_array( $episode['transcripts'] ) || ! is_array( $episode['chapters'] ) ) {
 				return false;
 			}
-			foreach ( array( 'id', 'title', 'description', 'link', 'image', 'audio_url', 'audio_type', 'duration', 'season', 'episode', 'episode_type', 'author' ) as $key ) {
+			foreach ( array( 'id', 'share_id', 'title', 'description', 'link', 'image', 'audio_url', 'audio_type', 'duration', 'season', 'episode', 'episode_type', 'author' ) as $key ) {
 				if ( ! isset( $episode[ $key ] ) || ! is_string( $episode[ $key ] ) ) {
 					return false;
 				}
@@ -286,9 +310,10 @@ final class Feed_Repository {
 	 *
 	 * @param \SimplePie_Item $item          Feed item.
 	 * @param string          $podcast_image Channel artwork fallback.
+	 * @param bool            $duplicate_guid Whether this publisher GUID is reused.
 	 * @return array
 	 */
-	private function normalize_item( $item, $podcast_image ) {
+	private function normalize_item( $item, $podcast_image, $duplicate_guid = false ) {
 		$title       = $this->plain_text( $item->get_title() );
 		$description = $item->get_description();
 		if ( ! $description ) {
@@ -313,10 +338,21 @@ final class Feed_Repository {
 		}
 
 		$timestamp = $item->get_date( 'U' );
-		$timestamp = $timestamp ? absint( $timestamp ) : 0;
+		$timestamp = $timestamp ? (int) $timestamp : 0;
+		$legacy_id = substr( md5( $item->get_id() . '|' . $title . '|' . $audio['url'] ), 0, 12 );
+		$guid      = $item->get_id( false, false );
+		// Preserve the established resume key; sharing follows the publisher's stable GUID.
+		$identity  = is_string( $guid ) && '' !== $guid && ! $duplicate_guid ? 'guid|' . $guid : 'audio|' . $audio['url'];
+		if ( 'audio|' === $identity ) {
+			$identity = 'link|' . $this->safe_url( $item->get_link() );
+		}
+		if ( 'link|' === $identity ) {
+			$identity = 'legacy|' . $legacy_id;
+		}
 
 		return array(
-			'id'          => substr( md5( $item->get_id() . '|' . $title . '|' . $audio['url'] ), 0, 12 ),
+			'id'          => $legacy_id,
+			'share_id'    => substr( md5( $identity ), 0, 12 ),
 			'title'       => $title ? $title : __( 'Untitled episode', 'brainstorm-cafe-podcast-player' ),
 			'description' => self::sanitize_description( $description ),
 			'link'        => $this->safe_url( $item->get_link() ),
@@ -613,7 +649,8 @@ final class Feed_Repository {
 		} else {
 			return '';
 		}
-		if ( ! is_finite( (float) $seconds ) || $seconds > PHP_INT_MAX ) {
+		// The floating-point representation of PHP_INT_MAX can round out of range.
+		if ( ! is_finite( (float) $seconds ) || $seconds >= PHP_INT_MAX ) {
 			return '';
 		}
 		$seconds = (int) $seconds;

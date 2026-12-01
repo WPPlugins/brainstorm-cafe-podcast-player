@@ -80,6 +80,8 @@ final class Settings {
 			'transparent_background'    => false,
 			'sticky_player'             => false,
 			'remember_progress'         => false,
+			'show_sharing'              => true,
+			'media_controls'            => true,
 			'episodes_per_page'         => 20,
 			'max_episodes'              => 100,
 			'show_search'               => true,
@@ -124,6 +126,13 @@ final class Settings {
 		$saved = get_option( self::OPTION_NAME, array() );
 		$saved = is_array( $saved ) ? $saved : array();
 		$defaults = self::defaults();
+		// Preserve existing embeds when upgrading from a release without these controls.
+		// Explicit saved choices and per-embed overrides still take precedence.
+		foreach ( array( 'show_sharing', 'media_controls' ) as $key ) {
+			if ( $saved && ! array_key_exists( $key, $saved ) ) {
+				$defaults[ $key ] = false;
+			}
+		}
 		$data     = $defaults;
 		foreach ( $defaults as $key => $default ) {
 			if ( isset( $saved[ $key ] ) && is_scalar( $saved[ $key ] ) ) {
@@ -229,6 +238,8 @@ final class Settings {
 			'transparent_background',
 			'sticky_player',
 			'remember_progress',
+			'show_sharing',
+			'media_controls',
 			'show_search',
 			'show_season_filter',
 			'show_podcast_image',
@@ -337,6 +348,7 @@ final class Settings {
 
 			<nav class="nav-tab-wrapper" aria-label="<?php esc_attr_e( 'Podcast Player settings', 'brainstorm-cafe-podcast-player' ); ?>">
 				<a class="nav-tab <?php echo 'settings' === $tab ? 'nav-tab-active' : ''; ?>" href="<?php echo esc_url( admin_url( 'admin.php?page=' . self::PAGE_SLUG ) ); ?>"><?php esc_html_e( 'Settings', 'brainstorm-cafe-podcast-player' ); ?></a>
+				<a class="nav-tab" href="<?php echo esc_url( admin_url( 'admin.php?page=braicapo-player-builder' ) ); ?>"><?php esc_html_e( 'Player builder', 'brainstorm-cafe-podcast-player' ); ?></a>
 				<a class="nav-tab <?php echo 'css' === $tab ? 'nav-tab-active' : ''; ?>" href="<?php echo esc_url( admin_url( 'admin.php?page=' . self::PAGE_SLUG . '&tab=css' ) ); ?>"><?php esc_html_e( 'CSS guide', 'brainstorm-cafe-podcast-player' ); ?></a>
 				<a class="nav-tab <?php echo 'shortcode' === $tab ? 'nav-tab-active' : ''; ?>" href="<?php echo esc_url( admin_url( 'admin.php?page=' . self::PAGE_SLUG . '&tab=shortcode' ) ); ?>"><?php esc_html_e( 'Shortcode guide', 'brainstorm-cafe-podcast-player' ); ?></a>
 			</nav>
@@ -411,6 +423,8 @@ final class Settings {
 
 						<?php $this->render_toggle( 'transparent_background', __( 'Transparent player background', 'brainstorm-cafe-podcast-player' ), __( 'Remove the outer panel background, border, and shadow while keeping the controls readable.', 'brainstorm-cafe-podcast-player' ), $settings['transparent_background'] ); ?>
 						<?php $this->render_toggle( 'sticky_player', __( 'Sticky player after playback starts', 'brainstorm-cafe-podcast-player' ), __( 'Keep the shared controls at the bottom of the browser until dismissed.', 'brainstorm-cafe-podcast-player' ), $settings['sticky_player'] ); ?>
+						<?php $this->render_toggle( 'show_sharing', __( 'Episode sharing', 'brainstorm-cafe-podcast-player' ), __( 'Let listeners copy links to episodes and playback times.', 'brainstorm-cafe-podcast-player' ), $settings['show_sharing'] ); ?>
+						<?php $this->render_toggle( 'media_controls', __( 'Device media controls', 'brainstorm-cafe-podcast-player' ), __( 'Show episode information and playback controls on supported lock screens and headsets.', 'brainstorm-cafe-podcast-player' ), $settings['media_controls'] ); ?>
 						<?php $this->render_toggle( 'remember_progress', __( 'Resume where listeners left off', 'brainstorm-cafe-podcast-player' ), __( 'Optional browser storage. Positions older than 30 days are ignored and removed on the next successful save or clear. No account or server storage.', 'brainstorm-cafe-podcast-player' ), $settings['remember_progress'] ); ?>
 					</section>
 
@@ -629,8 +643,11 @@ final class Settings {
 
 [brainstorm_cafe_podcast_player sticky="yes" per_page="12" max_episodes="60"]
 
+[brainstorm_cafe_podcast_player display="latest" accent="#0077aa" background="#142135"]
+
 [brainstorm_cafe_podcast_player feed="https://example.com/podcast/feed.xml"]</code></pre>
 				<button type="button" class="button" data-braicapo-copy-previous><?php esc_html_e( 'Copy examples', 'brainstorm-cafe-podcast-player' ); ?></button>
+				<p><?php esc_html_e( 'Use Player builder to preview colors and details, select a single episode, and copy its complete shortcode. Sharing selects an episode and optional timestamp without autoplay. Device controls work in supporting browsers.', 'brainstorm-cafe-podcast-player' ); ?></p>
 			</section>
 
 			<section class="braicapo-settings-card">
@@ -644,6 +661,10 @@ final class Settings {
 				<h2><?php esc_html_e( 'Available attributes', 'brainstorm-cafe-podcast-player' ); ?></h2>
 				<table class="widefat striped"><thead><tr><th><?php esc_html_e( 'Attribute', 'brainstorm-cafe-podcast-player' ); ?></th><th><?php esc_html_e( 'Accepted values', 'brainstorm-cafe-podcast-player' ); ?></th><th><?php esc_html_e( 'Purpose', 'brainstorm-cafe-podcast-player' ); ?></th></tr></thead><tbody>
 					<tr><td><code>feed</code></td><td><?php esc_html_e( 'Public HTTP or HTTPS URL', 'brainstorm-cafe-podcast-player' ); ?></td><td><?php esc_html_e( 'Use another podcast feed for this embed', 'brainstorm-cafe-podcast-player' ); ?></td></tr>
+					<tr><td><code>display</code></td><td><code>library</code>, <code>latest</code>, <code>single</code></td><td><?php esc_html_e( 'Full archive, latest playable episode, or a selected episode', 'brainstorm-cafe-podcast-player' ); ?></td></tr>
+					<tr><td><code>episode</code></td><td><?php esc_html_e( '12-character episode ID from Player builder', 'brainstorm-cafe-podcast-player' ); ?></td><td><?php esc_html_e( 'Select an episode when display is single; searches up to 200 feed entries', 'brainstorm-cafe-podcast-player' ); ?></td></tr>
+					<tr><td><code>accent</code>, <code>background</code></td><td><code>#0077aa</code>, <code>#142135</code></td><td><?php esc_html_e( 'Custom hex colors with automatic text contrast adjustment', 'brainstorm-cafe-podcast-player' ); ?></td></tr>
+					<tr><td><code>sharing</code>, <code>media_controls</code></td><td><code>yes</code>, <code>no</code></td><td><?php esc_html_e( 'Episode sharing and supported device media controls; enabled on new installs, opt-in when upgrading from 1.6.x', 'brainstorm-cafe-podcast-player' ); ?></td></tr>
 					<tr><td><code>theme</code></td><td><code>light</code>, <code>dark</code></td><td><?php esc_html_e( 'Player color theme', 'brainstorm-cafe-podcast-player' ); ?></td></tr>
 					<tr><td><code>layout</code></td><td><code>list</code>, <code>cards</code>, <code>compact</code></td><td><?php esc_html_e( 'Episode presentation', 'brainstorm-cafe-podcast-player' ); ?></td></tr>
 					<tr><td><code>transparent</code></td><td><code>yes</code>, <code>no</code></td><td><?php esc_html_e( 'Transparent outer player background', 'brainstorm-cafe-podcast-player' ); ?></td></tr>
